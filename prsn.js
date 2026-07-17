@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - 弹药纯净版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.2.3 翻页缓冲版）
 // @namespace    http://tampermonkey.net/
-// @version      6.4
-// @description  修正随机矩阵中由于错别字（歧密偏见、煽动性）导致的死弹，确保核心大类高权重（75%+）全额高精释放。
+// @version      6.2.3
+// @description  完全基于最稳的 6.2 核心点击与 15s Timeout 架构。特别针对翻页机制注入 4-6秒 的“深海静默缓冲”，防止翻页过快导致的 DOM 抓空、漏抓。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -12,33 +12,33 @@
 (function() {
     'use strict';
 
-    // 🔬 【纯净高权原装弹药库】—— 修正所有错字与缩写，确保核心两类纯净权重压制（75%+）
+    // 🔬 【净化版海鲜弹药库】—— 100%复刻 6.2 黄金阵列，纠正“歧视偏见”错字，维持高命中率（75%+）
     const SEAFOOD_TARGETS = [
-        // ==================== 🔥 核心压制区（全字数100%字节对齐，成倍复制） 🔥 ====================
-        // 【第一轮纯净装填】
+        // ==================== 🔥 核心压制区（已净化敏感分类） 🔥 ====================
+        // 【第一轮装填】
         ["辱骂攻击", "人身攻击"], ["辱骂攻击", "侮辱谩骂"],
-        ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性言论"], ["网络暴力", "其他网暴信息"],
+        ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性"], ["网络暴力", "其他网暴"],
 
-        // 【第二轮纯净装填】
+        // 【第二轮重复装填】
         ["辱骂攻击", "人身攻击"], ["辱骂攻击", "侮辱谩骂"],
-        ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性言论"], ["网络暴力", "其他网暴信息"],
+        ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性"], ["网络暴力", "其他网暴"],
 
-        // 【第三轮纯净装填】
+        // 【第三轮重复装填】
         ["辱骂攻击", "人身攻击"], ["辱骂攻击", "侮辱谩骂"],
-        ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性言论"], ["网络暴力", "其他网暴信息"],
+        ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性"], ["网络暴力", "其他网暴"],
 
 
-        // ==================== 🗺️ 常规防御区（严格原装文本） ====================
+        // ==================== 🗺️ 常规防御区 ====================
         // 饭圈乱象大类
         ["饭圈乱象", "网络水军"], ["饭圈乱象", "挂人引战"], ["饭圈乱象", "造谣爆料"],
-        ["饭圈乱象", "干扰舆论"], ["饭圈乱象", "鼓动粉丝攀比"], ["饭圈乱象", "内容来源不明"], ["饭圈乱象", "涉未成年人"],
+        ["饭圈乱象", "干扰舆论"], ["饭圈乱象", "鼓动粉丝"], ["饭圈乱象", "内容来源"], ["饭圈乱象", "未成年"],
 
         // 不实信息大类
-        ["不实信息", "其他不实信息"], ["不实信息", "虚假新闻"], ["不实信息", "社会谣言"],
-        ["不实信息", "时政谣言"], ["不实信息", "科普类不实信息"],
+        ["不实信息", "其他不实"], ["不实信息", "虚假新闻"], ["不实信息", "社会谣言"],
+        ["不实信息", "时政谣言"], ["不实信息", "科普类"],
 
-        // 违法违规大类
-        ["违法违规", "有害信息"]
+        // 违法违规大类（仅保留基础有害）
+        ["违法违规", "有害"]
     ];
 
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -97,19 +97,20 @@
         element.dispatchEvent(new MouseEvent('click', opts));
     }
 
-    // 🕵️‍♂️ 【智能等待骨架屏消失】
-    async function waitForSkeletonToFade(timeout = 5000) {
+    // 🕵️‍♂️ 【15秒耐力扩容探针】—— 保持 6.2 稳定的检测规则
+    async function waitForSkeletonToFade(timeout = 15000) {
         const startTime = Date.now();
         while (Date.now() - startTime < timeout) {
             if (!getAutoStatus()) return false;
 
             const hasSkeleton = Array.from(document.querySelectorAll('.report-dialog div, [class*="skeleton"], [class*="loading"]')).length > 0;
-            const isTextLoaded = document.querySelectorAll('.report-reason-item-title').length > 0;
+            const dialogText = document.querySelector('.report-layout-body, .drc-modal-body, .report-dialog')?.innerText || "";
+            const isTextLoaded = dialogText.includes("不实信息") || dialogText.includes("辱骂攻击") || dialogText.includes("违法违规") || dialogText.includes("饭圈乱象");
 
             if (!hasSkeleton && isTextLoaded) {
                 return true;
             }
-            await sleep(200);
+            await sleep(250);
         }
         return false;
     }
@@ -153,7 +154,7 @@
         header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
         const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
         statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号铁血版 v6.4</b>';
+        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号铁血版 v6.2.3</b>';
         titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
 
         const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
@@ -169,7 +170,7 @@
         progressFill = document.createElement('div'); progressFill.style.cssText = `width:0%;height:100%;background:linear-gradient(90deg, #5c0606 0%, #d90429 100%);transition:width 0.4s;border-radius:10px;`;
         progressTrack.appendChild(progressFill); bodyContainer.appendChild(progressTrack);
 
-        logArea = document.createElement('div'); logArea.id = 'fancy-log-area'; logArea.style.cssText = `width:100%;height:230px;background:rgba(7,9,12,0.7);border:1px solid rgba(214,40,40,0.06);border-radius:8px;padding:12px;box-sizing:border-box;overflow-y:auto;font-family:monospace;font-size:11px;color:#e2e8f0;line-height:1.5;`;
+        logArea = document.createElement('div'); logArea.id = 'fancy-log-area'; logArea.style.cssText = `width:100%;height:230px;background:rgba(7,9,12,0.7);border:1px solid rgba(214, 40, 40, 0.06);border-radius:8px;padding:12px;box-sizing:border-box;overflow-y:auto;font-family:monospace;font-size:11px;color:#e2e8f0;line-height:1.5;`;
         bodyContainer.appendChild(logArea); panel.appendChild(bodyContainer);
         document.body.appendChild(panel);
 
@@ -234,6 +235,13 @@
         if (startBtn) { startBtn.innerText = '🐳 拟真扫描中...'; startBtn.style.backgroundColor = 'rgba(28, 20, 20, 0.95)'; }
 
         showProgressPanel(1);
+
+        // ⏱【翻页缓冲核心手术】：首次启动或翻页跃迁后，强制进入 4 到 6 秒的完全静默等待
+        const pageTransitionDelay = Math.round(4000 + Math.random() * 2000);
+        updateProgress(0, 1, `<span style="color:#00e575;">🌊 刚抵达新海域，进行 ${Math.round(pageTransitionDelay/1000)} 秒深潜观察（防漏抓）...</span>`, true);
+        await sleep(pageTransitionDelay);
+        if (!getAutoStatus()) { stopAutoReport(); return; }
+
         const commentItems = document.querySelectorAll('.comment-item');
         const targetComments = Array.from(commentItems).filter(item => {
             return item.querySelector('.rating.allstar10') || item.querySelector('.rating.allstar20') || item.querySelector('[class*="allstar10"]') || item.querySelector('[class*="allstar20"]');
@@ -272,63 +280,68 @@
             if (!getAutoStatus()) { stopAutoReport(); return; }
             reportSpan.dispatchEvent(new MouseEvent('click', { bubbles: true, view: window }));
 
-            // 📡 智能探测弹窗状态
-            addLog("📡 正在探测弹窗加载状态...");
-            const ready = await waitForSkeletonToFade(6000);
+            // 📡 智能探测弹窗状态（已扩容至15秒）
+            addLog(`📡 正在探测弹窗加载状态...`);
+            const ready = await waitForSkeletonToFade(15000);
             if (!ready) {
-                addLog(`<span style="color:orange">⚠ 弹窗加载超时，强制跳过当前用户。</span>`);
+                addLog(`<span style="color:orange">⚠ 弹窗加载超时，骨架屏未消退，强制跳过当前用户。</span>`);
                 forceCloseModal();
                 continue;
             }
-            addLog("✨ 真实文字加载成功！开始匹配大类...");
+            addLog(`✨ 弹窗文字加载成功！开始匹配坐标...`);
             await sleep(500);
 
             // 2. 从加权弹药库中随机抽取一路
             const randomRoute = SEAFOOD_TARGETS[Math.floor(Math.random() * SEAFOOD_TARGETS.length)];
             const [parentText, childText] = randomRoute;
 
-            addLog(`⏱ 正在狙击一级大类：[${parentText}]...`);
+            addLog(`⏱ 正在搜寻一级大类：[${parentText}]...`);
             if (!getAutoStatus()) { stopAutoReport(); return; }
 
-            // 🌟 锁定具体的大分类父节点容器 (.report-reason-item)
-            const parentContainer = await new Promise((resolve) => {
+            // 定位一级分类
+            const parentOption = await new Promise((resolve) => {
                 const startTime = Date.now();
                 const interval = setInterval(() => {
-                    const items = document.querySelectorAll('.report-reason-item, [class*="report-reason-list-item"]');
-                    const found = Array.from(items).find(item => {
-                        const titleEl = item.querySelector('.report-reason-item-title');
-                        return titleEl && titleEl.innerText.replace(/\s+/g, '').includes(parentText);
-                    });
+                    const found = Array.from(document.querySelectorAll('.report-reason-item-title')).find(el => el.innerText.replace(/\s+/g, '').includes(parentText));
                     if (found) { clearInterval(interval); resolve(found); }
                     else if (Date.now() - startTime > 4000) { clearInterval(interval); resolve(null); }
                 }, 150);
             });
 
-            if (parentContainer) {
-                const targetTitleBtn = parentContainer.querySelector('.report-reason-item-title') || parentContainer;
-                await simulateMouseMove(targetTitleBtn);
+            if (parentOption) {
+                await simulateMouseMove(parentOption);
                 if (!getAutoStatus()) { stopAutoReport(); return; }
 
                 // 执行物理点击，强行点开一级菜单
-                dispatchRealClick(targetTitleBtn);
-                addLog(`📂 大分类 [${parentText}] 已激活，等待子面板动画展开...`);
+                dispatchRealClick(parentOption);
+                addLog(`📂 大分类 [${parentText}] 已点击，等待子选项动画和二次加载渲染...`);
 
                 // 深度缓冲等待动画完成
                 await sleep(1500 + Math.random() * 500);
                 if (!getAutoStatus()) { stopAutoReport(); return; }
 
-                // ⚡【DOM 围栏技术：只在当前大类容器内部搜索二级子卡片】
-                let childOption = Array.from(parentContainer.querySelectorAll('.report-reason-item-subs-item, div, span, li')).find(el => {
+                // ⚡【双轨避障搜寻二级子卡片】
+                let childOption = null;
+
+                // 轨道A：精确类名匹配
+                childOption = Array.from(document.querySelectorAll('.report-reason-item-subs-item')).find(el => {
                     const cleanText = el.innerText.replace(/\s+/g, '');
-                    return cleanText.includes(childText) && cleanText.length < 15;
+                    return cleanText.includes(childText);
                 });
+
+                // 轨道B：兜底模糊算法
+                if (!childOption) {
+                    childOption = Array.from(document.querySelectorAll('div, button, span, label, p, li')).find(el => {
+                        const cleanText = el.innerText.replace(/\s+/g, '');
+                        return cleanText.includes(childText) && cleanText.length < 15;
+                    });
+                }
 
                 if (childOption) {
                     await simulateMouseMove(childOption);
                     await sleep(400);
                     if (!getAutoStatus()) { stopAutoReport(); return; }
 
-                    // 在围栏内执行物理点击
                     dispatchRealClick(childOption);
 
                     const innerRadio = childOption.querySelector('input[type="radio"]') || childOption.parentNode.querySelector('input[type="radio"]');
@@ -336,10 +349,10 @@
                         innerRadio.checked = true;
                         innerRadio.dispatchEvent(new Event('change', { bubbles: true }));
                     }
-                    addLog(`✅ 子选项 [${childText}] 围栏死锁绑定成功！`);
+                    addLog(`✅ 子选项 [${childText}] 注入成功！数据链路同步就绪。`);
 
                     const waitBeforeSubmit = 2500 + Math.random() * 1500;
-                    addLog(`⏱ 安全停滞 ${Math.round(waitBeforeSubmit/1000)} 秒，对抗时间风控...`);
+                    addLog(`⏱ 安全停滞 ${Math.round(waitBeforeSubmit/1000)} 秒，对抗后台时间审计...`);
                     await sleep(waitBeforeSubmit);
                     if (!getAutoStatus()) { stopAutoReport(); return; }
 
@@ -351,17 +364,17 @@
                         if (!isSubmitting) {
                             isSubmitting = true;
                             submitBtn.click();
-                            addLog(`<span style="color:#00e575">✔ 拦截弹完美命中！精确路线：[${parentText} ➔ ${childText}]</span>`);
+                            addLog(`<span style="color:#00e575">✔ 拦截弹成功发往后台！路线：[${parentText} ➔ ${childText}]</span>`);
                             successCount++;
                             await sleep(1500);
                             isSubmitting = false;
                         }
                     }
                 } else {
-                    addLog(`<span style="color:orange">⚠ 在 [${parentText}] 内部未搜寻到子项 [${childText}]，跳过。</span>`);
+                    addLog(`<span style="color:orange">⚠ 子选项 [${childText}] 避障寻轨失败，跳过。</span>`);
                 }
             } else {
-                addLog(`<span style="color:red">✘ 未能定位一级大类容器 [${parentText}]</span>`);
+                addLog(`<span style="color:red">✘ 一级大类 [${parentText}] 在弹窗中未加载响应</span>`);
             }
 
             await sleep(1000);
@@ -375,7 +388,7 @@
                 await sleep(deepWaitTime);
             } else if (i < targetComments.length - 1) {
                 const waitTime = Math.round(6000 + Math.random() * 3000);
-                addLog(`⏱ 行为混淆，散热 ${Math.round(waitTime/1000)} 秒...`);
+                addLog(`⏱ 规避行为规律分析，散热 ${Math.round(waitTime/1000)} 秒...`);
                 await sleep(waitTime);
             }
         }
