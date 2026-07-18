@@ -117,11 +117,12 @@
 
         const header = document.createElement('div');
         header.style.cssText = `display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:8px;`;
-        header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d">🐙 海鲜黄金雷达 v1.7.38</span>`;
+        // 🛠️【完全修正点】：把之前写死的旧标题彻底换成老板专属新战号
+        header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d;font-size:11.5px;">🐙 海鲜黄金雷达（乐子组受死吧 杀杀杀）</span>`;
 
         const actionBtn = document.createElement('button');
         actionBtn.innerText = getAutoStatus() ? '⏹ 停止雷达' : '🐟 开启雷达';
-        actionBtn.style.cssText = `padding:4px 14px;border:none;border-radius:20px;color:#fff;cursor:pointer;font-weight:600;`;
+        actionBtn.style.cssText = `padding:4px 10px;border:none;border-radius:20px;color:#fff;cursor:pointer;font-weight:600;font-size:11px;flex-shrink:0;`;
         actionBtn.style.backgroundColor = getAutoStatus() ? '#d90429' : '#00b4d8';
         actionBtn.onclick = () => {
             if (getAutoStatus()) {
