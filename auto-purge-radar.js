@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣小组黑帖雷达（石榴红海鲜号 - 讨论区版 v1.7.35 终极聚歼版）
+// @name         豆瓣小组黑帖雷达（石榴红海鲜号 - 讨论区版 v1.7.38 母港无迹轰炸版）
 // @namespace    http://tampermonkey.net/
-// @version      1.7.35
-// @description  移除所有人工审判和黑子判断，切入目标直接无条件执行黄金三连开火，配合全生命周期翻页防漂移锁，实现地毯式全面清场。
+// @version      1.7.38
+// @description  100%复刻黄金点击内核。彻底砸碎历史后退键，详情页打完直接强砸母港物理重定向（location.replace），彻底冲刷强缓存死锁。
 // @author       海鲜
 // @match        *://www.douban.com/group/751504/discussion*
 // @match        *://www.douban.com/group/topic/*
@@ -13,7 +13,7 @@
 (function() {
     'use strict';
 
-    // 🔬 【核心黑称词库】—— 只要包含以下字眼，全量锁定，一个不放过
+    // 🔬 【核心黑称词库】—— 包含即锁死，一个不放过
     const BLACK_WORDS = ["🐟", "鱼", "小踩鱼", "踩鱼", "ooo全球普通人", "🐊", "鳄鱼", "鳄"];
 
     // 🎯 【小组讨论区专属黄金弹药库】—— 100%原封不动复刻原版黄金压制分类
@@ -29,7 +29,7 @@
     let isSubmitting = false;
     let mouseX = 0, mouseY = 0;
     let globalDispatcherLock = false;
-    let pageNavigationLock = false; // 🔒 翻页专享全生命周期独占锁
+    let pageNavigationLock = false;
 
     document.addEventListener('mousemove', (e) => {
         mouseX = e.clientX;
@@ -117,7 +117,7 @@
 
         const header = document.createElement('div');
         header.style.cssText = `display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:8px;`;
-        header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d">🐙 海鲜黄金雷达 v1.7.35</span>`;
+        header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d">🐙 海鲜黄金雷达 v1.7.38</span>`;
 
         const actionBtn = document.createElement('button');
         actionBtn.innerText = getAutoStatus() ? '⏹ 停止雷达' : '🐟 开启雷达';
@@ -182,8 +182,9 @@
         globalDispatcherLock = false;
     }
 
-    // 助手函数：离场强跳
     async function forceNavigateToTarget(targetId, urlText) {
+        // 🛠️ 跃迁详情页前，先在本地存下当前的母港列表页网址（携带精准的 start 参数）
+        localStorage.setItem('db_seafood_last_mother_port', window.location.href);
         addFinishedTopic(targetId);
         addLog(`正在跃迁离场...`);
         window.location.href = urlText;
@@ -219,8 +220,7 @@
         if (localStorage.getItem('db_seafood_page_harvesting') === 'true' && queue.length === 0) {
             localStorage.removeItem('db_seafood_page_harvesting');
             addLog('🏆 本页目标已全数收割！自动开赴下一页...');
-            statusText.innerText = '🎉 本页锁定目标已全数轰炸完一遍！3秒后自动跃迁下一页...';
-            await sleep(2500);
+            await sleep(100);
             if (getAutoStatus()) navigateToNextPage();
             return;
         }
@@ -243,7 +243,6 @@
             const titleText = linkEl.getAttribute('title') || linkEl.innerText || "";
             const titleHtml = linkEl.innerHTML || "";
 
-            // 🎯 地毯式无差别锁死：只要标题包含黑称词，无条件直接拦截
             const hitWord = BLACK_WORDS.find(word => titleText.includes(word) || titleHtml.includes(word));
 
             if (hitWord) {
@@ -268,12 +267,12 @@
             await forceNavigateToTarget(first.id, first.url);
         } else {
             statusText.innerText = '🚢 本页安全。自动巡航换页中...';
-            await sleep(2500);
+            await sleep(100);
             if (getAutoStatus()) navigateToNextPage();
         }
     }
 
-    // 🏛️ 2. 详情区 —— 核心改造：彻底取消黑子判定和人工对话框，进来就无条件连击开火！
+    // 🏛️ 2. 详情区
     async function handleTopicPage() {
         const curTopicId = window.location.href.match(/\/topic\/(\d+)/)?.[1];
 
@@ -284,7 +283,6 @@
         execute178TripleFlow(curTopicId);
     }
 
-    // 🚀【100%完整融合短评黄金原版点击逻辑：三连高速连射引擎】
     async function execute178TripleFlow(curTopicId) {
         let shuffledRoutes = [...SEAFOOD_TARGETS].sort(() => 0.5 - Math.random());
 
@@ -399,20 +397,23 @@
         }
 
         if (curTopicId) addFinishedTopic(curTopicId);
-        addLog(`🏆 黄金连击流全部倾泻完毕！原路离场撤退...`);
-        await sleep(500);
+        addLog(`🏆 黄金连击流全部倾泻完毕！强砸母港物理重定向离场...`);
+        await sleep(400);
         returnToContainer();
     }
 
+    // 🛠️【核心大改修单元】：彻底轰杀 window.history.back()，改用纯血物理刷新砸回母港，消灭强缓存死锁
     function returnToContainer() {
-        if (window.history.length > 1) {
-            window.history.back();
-        } else {
-            window.location.href = `https://www.douban.com/group/751504/discussion`;
-        }
+        const lastMotherPort = localStorage.getItem('db_seafood_last_mother_port');
+        const fallbackUrl = "https://www.douban.com/group/751504/discussion";
+
+        const targetDestination = lastMotherPort || fallbackUrl;
+
+        // ⚔️ 强力拔线物理重定向
+        window.location.replace(targetDestination);
     }
 
-    // 🛠️【全生命周期闭环翻页器】
+    // 🛠️【全生命周期强跳翻页器】
     async function navigateToNextPage() {
         if (pageNavigationLock) return;
         pageNavigationLock = true;
@@ -420,34 +421,14 @@
         localStorage.removeItem('db_seafood_harvest_queue');
         localStorage.removeItem('db_seafood_page_harvesting');
 
-        const oldUrl = window.location.href;
-        const paginator = document.querySelector('.paginator');
-
-        if (paginator) {
-            const nextBtn = paginator.querySelector('.next a') || Array.from(paginator.querySelectorAll('a')).find(el => el.innerText.includes('后页'));
-            if (nextBtn) {
-                nextBtn.click();
-
-                await sleep(2500);
-                if (getAutoStatus() && window.location.href === oldUrl) {
-                    executeHardPageJump();
-                } else {
-                    pageNavigationLock = false;
-                }
-                return;
-            }
-        }
-        executeHardPageJump();
-    }
-
-    function executeHardPageJump() {
         const url = new URL(window.location.href);
         let start = parseInt(url.searchParams.get('start') || '0', 10);
         start += 50;
         url.searchParams.set('start', start);
-        addLog(`🛠️ 激活单路硬跳转：开赴第 ${Math.floor(start/50) + 1} 页...`);
 
-        window.location.href = url.toString();
+        addLog(`🚀 纯物理强跳：全速离场，开赴第 ${Math.floor(start/50) + 1} 页...`);
+
+        window.location.replace(url.toString());
     }
 
     const initRadar = () => {
