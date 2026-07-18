@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣小组黑帖雷达（石榴红海鲜号 - 讨论区版 v1.7.38 母港无迹轰炸版）
+// @name         🐙 海鲜黄金雷达（乐子组受死吧 杀杀杀）
 // @namespace    http://tampermonkey.net/
 // @version      1.7.38
-// @description  100%复刻黄金点击内核。彻底砸碎历史后退键，详情页打完直接强砸母港物理重定向（location.replace），彻底冲刷强缓存死锁。
+// @description  100%复刻黄金点击内核。无差别地毯式清场，打完直接强砸母港物理重定向（location.replace），彻底轰杀一切强缓存死锁。
 // @author       海鲜
 // @match        *://www.douban.com/group/751504/discussion*
 // @match        *://www.douban.com/group/topic/*
@@ -183,7 +183,6 @@
     }
 
     async function forceNavigateToTarget(targetId, urlText) {
-        // 🛠️ 跃迁详情页前，先在本地存下当前的母港列表页网址（携带精准的 start 参数）
         localStorage.setItem('db_seafood_last_mother_port', window.location.href);
         addFinishedTopic(targetId);
         addLog(`正在跃迁离场...`);
@@ -402,18 +401,13 @@
         returnToContainer();
     }
 
-    // 🛠️【核心大改修单元】：彻底轰杀 window.history.back()，改用纯血物理刷新砸回母港，消灭强缓存死锁
     function returnToContainer() {
         const lastMotherPort = localStorage.getItem('db_seafood_last_mother_port');
         const fallbackUrl = "https://www.douban.com/group/751504/discussion";
-
         const targetDestination = lastMotherPort || fallbackUrl;
-
-        // ⚔️ 强力拔线物理重定向
         window.location.replace(targetDestination);
     }
 
-    // 🛠️【全生命周期强跳翻页器】
     async function navigateToNextPage() {
         if (pageNavigationLock) return;
         pageNavigationLock = true;
@@ -427,7 +421,6 @@
         url.searchParams.set('start', start);
 
         addLog(`🚀 纯物理强跳：全速离场，开赴第 ${Math.floor(start/50) + 1} 页...`);
-
         window.location.replace(url.toString());
     }
 
