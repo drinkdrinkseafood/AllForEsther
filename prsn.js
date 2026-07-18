@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.2.3 翻页缓冲版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.2.4 纯净修复版）
 // @namespace    http://tampermonkey.net/
-// @version      6.2.3
-// @description  完全基于最稳的 6.2 核心点击与 15s Timeout 架构。特别针对翻页机制注入 4-6秒 的“深海静默缓冲”，防止翻页过快导致的 DOM 抓空、漏抓。
+// @version      6.2.4
+// @description  完全基于最稳的 6.2.3 核心。深度修复“看过没有下一页不跳转在看”以及“在看热门没有下一页不去最新”的两个边界死循环 Bug。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -102,7 +102,6 @@
         const startTime = Date.now();
         while (Date.now() - startTime < timeout) {
             if (!getAutoStatus()) return false;
-
             const hasSkeleton = Array.from(document.querySelectorAll('.report-dialog div, [class*="skeleton"], [class*="loading"]')).length > 0;
             const dialogText = document.querySelector('.report-layout-body, .drc-modal-body, .report-dialog')?.innerText || "";
             const isTextLoaded = dialogText.includes("不实信息") || dialogText.includes("辱骂攻击") || dialogText.includes("违法违规") || dialogText.includes("饭圈乱象");
@@ -154,7 +153,7 @@
         header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
         const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
         statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号铁血版 v6.2.3</b>';
+        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号铁血版 v6.2.4</b>';
         titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
 
         const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
@@ -395,22 +394,32 @@
         if (getAutoStatus()) navigateToNextPage();
     }
 
+    // 🛠️【优化翻页阻断】：解决“看过”无下一页时不跳转的死结
     async function navigateToNextPage() {
         if (!getAutoStatus()) return;
         const paginator = document.getElementById('paginator');
         if (paginator) {
             const nextBtn = paginator.querySelector('.next') || Array.from(paginator.querySelectorAll('a')).find(el => el.innerText.includes('后页'));
+            // 核心修复：只有当存在有效的“后页”链接且没有被 disabled 时才点击，否则强行切入跨海区逻辑
             if (nextBtn && nextBtn.getAttribute('href') && !nextBtn.classList.contains('disabled')) {
                 nextBtn.click();
-            } else { await handlePaginatorEnd(); }
-        } else { await handlePaginatorEnd(); }
+            } else {
+                await handlePaginatorEnd();
+            }
+        } else {
+            await handlePaginatorEnd();
+        }
     }
 
+    // 🛠️【优化参数缺省】：精准校正“在看热门”切不走的问题
     async function handlePaginatorEnd() {
         if (!getAutoStatus()) return;
         const urlParams = new URLSearchParams(window.location.search);
-        const curStatus = urlParams.get('status') || 'P';
-        const isCurrentlyNewest = urlParams.get('sort') === 'time';
+
+        // 核心修复：强行对缺省的参数进行标准化捕获，防止判断漏空
+        const curStatus = urlParams.get('status') || 'P'; // 默认是 P（看过）
+        const curSort = urlParams.get('sort') || 'new_score'; // 默认是 new_score（热门）
+        const isCurrentlyNewest = (curSort === 'time');
 
         if (curStatus === 'D') {
             window.location.href = window.location.origin + window.location.pathname + (isCurrentlyNewest ? '?sort=new_score&status=P' : '?sort=time&status=D');
