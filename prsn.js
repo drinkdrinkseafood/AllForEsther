@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.2.4 纯净修复版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.5.0 经典大循环版）
 // @namespace    http://tampermonkey.net/
-// @version      6.2.4
-// @description  完全基于最稳的 6.2.3 核心。深度修复“看过没有下一页不跳转在看”以及“在看热门没有下一页不去最新”的两个边界死循环 Bug。
+// @version      6.5.0
+// @description  完全基于 v6.2.4 纯净修复版核心。彻底拔除受限的 status=D 幻觉，完美实现：想看最新 -> 想看热门 -> 看过最新 -> 看过热门 -> 想看最新 的无限大循环。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -12,7 +12,7 @@
 (function() {
     'use strict';
 
-    // 🔬 【净化版海鲜弹药库】—— 100%复刻 6.2 黄金阵列，纠正“歧视偏见”错字，维持高命中率（75%+）
+    // 🔬 【净化版海鲜弹药库】—— 100%原封不动复刻你原本的黄金满载阵列
     const SEAFOOD_TARGETS = [
         // ==================== 🔥 核心压制区（已净化敏感分类） 🔥 ====================
         // 【第一轮装填】
@@ -97,7 +97,7 @@
         element.dispatchEvent(new MouseEvent('click', opts));
     }
 
-    // 🕵️‍♂️ 【15秒耐力扩容探针】—— 保持 6.2 稳定的检测规则
+    // 🕵️‍♂️ 【15秒耐力扩容探针】—— 保持原版稳定的检测规则
     async function waitForSkeletonToFade(timeout = 15000) {
         const startTime = Date.now();
         while (Date.now() - startTime < timeout) {
@@ -153,7 +153,7 @@
         header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
         const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
         statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号铁血版 v6.2.4</b>';
+        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号铁血版 v6.5.0</b>';
         titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
 
         const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
@@ -184,11 +184,11 @@
         if (progressFill) progressFill.style.width = `${percent}%`;
         if (statusText) {
             const urlParams = new URLSearchParams(window.location.search);
-            const statusMap = { 'D': '在看 💻', 'P': '看过 🎬', 'N': '想看 💭' };
-            statusText.innerHTML = `<div style="font-size:11px;color:rgba(148,163,184,0.5);margin-bottom:3px;">海区: [${statusMap[urlParams.get('status')]||'看过'} ➔ ${urlParams.get('sort')==='time'?'最新':'热门'}]</div><span style="color:#00e575;font-weight:600">已清理: ${current} / ${total}</span> (${percent}%)`;
+            const statusMap = { 'P': '看过 🎬', 'N': '想看 💭' };
+            statusText.innerHTML = `<div style="font-size:11px;color:rgba(148,163,184,0.5);margin-bottom:3px;">海区: [${statusMap[urlParams.get('status')]||'想看'} ➔ ${urlParams.get('sort')==='time'?'最新':'热门'}]</div><span style="color:#00e575;font-weight:600">已清理: ${current} / ${total}</span> (${percent}%)`;
         }
         if (statusGlow) statusGlow.innerText = isSleepMode ? '🐳' : '🐙';
-        addLog(statusMsg);
+        if (statusMsg) addLog(statusMsg);
     }
 
     function addLog(msg) {
@@ -394,13 +394,12 @@
         if (getAutoStatus()) navigateToNextPage();
     }
 
-    // 🛠️【优化翻页阻断】：解决“看过”无下一页时不跳转的死结
+    // 🛠️【优化翻页阻断】
     async function navigateToNextPage() {
         if (!getAutoStatus()) return;
         const paginator = document.getElementById('paginator');
         if (paginator) {
             const nextBtn = paginator.querySelector('.next') || Array.from(paginator.querySelectorAll('a')).find(el => el.innerText.includes('后页'));
-            // 核心修复：只有当存在有效的“后页”链接且没有被 disabled 时才点击，否则强行切入跨海区逻辑
             if (nextBtn && nextBtn.getAttribute('href') && !nextBtn.classList.contains('disabled')) {
                 nextBtn.click();
             } else {
@@ -411,23 +410,35 @@
         }
     }
 
-    // 🛠️【优化参数缺省】：精准校正“在看热门”切不走的问题
+    // 🛠️【大循环重构】：彻底纠正幻觉参数，建立由真实“想看(N)”与“看过(P)”组成的齿轮闭环
     async function handlePaginatorEnd() {
         if (!getAutoStatus()) return;
         const urlParams = new URLSearchParams(window.location.search);
 
-        // 核心修复：强行对缺省的参数进行标准化捕获，防止判断漏空
-        const curStatus = urlParams.get('status') || 'P'; // 默认是 P（看过）
-        const curSort = urlParams.get('sort') || 'new_score'; // 默认是 new_score（热门）
-        const isCurrentlyNewest = (curSort === 'time');
+        // 缺省参数合并捕获（默认起点设为：想看最新）
+        const curStatus = urlParams.get('status') || 'N';
+        const curSort = urlParams.get('sort') || 'time';
 
-        if (curStatus === 'D') {
-            window.location.href = window.location.origin + window.location.pathname + (isCurrentlyNewest ? '?sort=new_score&status=P' : '?sort=time&status=D');
-        } else if (curStatus === 'P') {
-            window.location.href = window.location.origin + window.location.pathname + (isCurrentlyNewest ? '?sort=new_score&status=N' : '?sort=time&status=P');
-        } else if (curStatus === 'N') {
-            window.location.href = window.location.origin + window.location.pathname + (isCurrentlyNewest ? '?sort=new_score&status=D' : '?sort=time&status=N');
+        let nextStatus = curStatus;
+        let nextSort = curSort;
+
+        // 🗺️ 🐉 【大循环双海区罗盘】：想看最新 -> 想看热门 -> 看过最新 -> 看过热门 -> 想看最新
+        if (curStatus === 'N' && curSort === 'time') {
+            nextStatus = 'N'; nextSort = 'new_score'; // 1. 想看最新 ➔ 想看热门
+        } else if (curStatus === 'N' && curSort === 'new_score') {
+            nextStatus = 'P'; nextSort = 'time';      // 2. 想看热门 ➔ 看过最新
+        } else if (curStatus === 'P' && curSort === 'time') {
+            nextStatus = 'P'; nextSort = 'new_score'; // 3. 看过最新 ➔ 看过热门
+        } else if (curStatus === 'P' && curSort === 'new_score') {
+            nextStatus = 'N'; nextSort = 'time';      // 4. 看过热门 ➔ 🔄 严密咬合回起点：想看最新
+        } else {
+            nextStatus = 'N'; nextSort = 'time';      // 异常数据兜底
         }
+
+        const newUrl = `${window.location.origin}${window.location.pathname}?sort=${nextSort}&status=${nextStatus}`;
+        addLog(`🚀 跨海区跳转流转：[从 ${curStatus==='N'?'想看':'看过'}-${curSort==='time'?'最新':'热门'} ➔ 前往 ${nextStatus==='N'?'想看':'看过'}-${nextSort==='time'?'最新':'热门'}]`);
+        await sleep(2000);
+        window.location.href = newUrl;
     }
 
     function startUrlListener() {
