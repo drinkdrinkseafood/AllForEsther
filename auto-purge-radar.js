@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣小组黑帖雷达（石榴红海鲜号 - 讨论区版 v1.7.32 永动闭环版）
+// @name         豆瓣小组黑帖雷达（石榴红海鲜号 - 讨论区版 v1.7.33 黄金内核版）
 // @namespace    http://tampermonkey.net/
-// @version      1.7.32
-// @description  100%复刻黄金点击内核。引入翻页独占防重入锁，彻底根治异步链路因高频叠加调用导致的突然跳页、瞬间飞到十几页的 Bug。
+// @version      1.7.33
+// @description  100%复刻黄金点击内核。引入全生命周期航道硬阻断，彻底斩断异步流在高频换页时导致的“瞬间漂移、连跃十几页”的严重 Bug。
 // @author       海鲜
 // @match        *://www.douban.com/group/751504/discussion*
 // @match        *://www.douban.com/group/topic/*
@@ -29,7 +29,7 @@
     let isSubmitting = false;
     let mouseX = 0, mouseY = 0;
     let globalDispatcherLock = false;
-    let pageNavigationLock = false; // 🔒 翻页专享独占锁，防止高频累加跳页
+    let pageNavigationLock = false; // 🔒 翻页专享全生命周期独占锁
 
     document.addEventListener('mousemove', (e) => {
         mouseX = e.clientX;
@@ -135,7 +135,7 @@
 
         const header = document.createElement('div');
         header.style.cssText = `display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:8px;`;
-        header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d">🐙 海鲜黄金雷达 v1.7.32</span>`;
+        header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d">🐙 海鲜黄金雷达 v1.7.33</span>`;
 
         const actionBtn = document.createElement('button');
         actionBtn.innerText = getAutoStatus() ? '⏹ 停止雷达' : '🐟 开启雷达';
@@ -171,8 +171,6 @@
 
         logArea = document.createElement('div');
         logArea.style.cssText = `height:140px;background:rgba(0,0,0,0.4);border-radius:6px;padding:8px;overflow-y:auto;font-size:11px;line-height:1.4;color:#cbd5e1;`;
-        panel.appendChild(logArea);
-
         document.body.appendChild(panel);
     }
 
@@ -241,6 +239,7 @@
         }
 
         if (localStorage.getItem('db_seafood_page_harvesting') === 'true' && queue.length === 0) {
+            // 🛠️【全生命周期拦截点A】：清空收割标记，切断重入土壤
             localStorage.removeItem('db_seafood_page_harvesting');
             addLog('🏆 本页目标已全数收割！自动开赴下一页...');
             statusText.innerText = '🎉 本页锁定目标已全数轰炸完一遍！3秒后自动跃迁下一页...';
@@ -480,11 +479,14 @@
         }
     }
 
-    // 🛠️【离场强跳翻页器 - 独占防卡死版】
+    // 🛠️【全生命周期闭环翻页器】：上锁的同时彻底掏空残留异步参数
     async function navigateToNextPage() {
-        // 🔒 斩断并发翻页：如果翻页锁已被死锁激活，直接封杀重入
         if (pageNavigationLock) return;
         pageNavigationLock = true;
+
+        // 🛠️【全生命周期拦截点B】：翻页离场一瞬间，清除所有本地列表判断标记，使并行的异步链条无法借尸还魂
+        localStorage.removeItem('db_seafood_harvest_queue');
+        localStorage.removeItem('db_seafood_page_harvesting');
 
         const oldUrl = window.location.href;
         const paginator = document.querySelector('.paginator');
@@ -494,12 +496,12 @@
             if (nextBtn) {
                 nextBtn.click();
 
-                // 等待 1.5 秒观测离场状态
-                await sleep(1500);
+                // 给页面离场 2.5 秒的漫长等待。在此期间，锁一直挂着，拒绝处理任何误触
+                await sleep(2500);
                 if (getAutoStatus() && window.location.href === oldUrl) {
                     executeHardPageJump();
                 } else {
-                    pageNavigationLock = false; // 顺利换页成功，解锁
+                    pageNavigationLock = false;
                 }
                 return;
             }
@@ -507,7 +509,6 @@
         executeHardPageJump();
     }
 
-    // ⚔️【硬跳翻页执行单元 - 独占版】
     function executeHardPageJump() {
         const url = new URL(window.location.href);
         let start = parseInt(url.searchParams.get('start') || '0', 10);
@@ -515,7 +516,6 @@
         url.searchParams.set('start', start);
         addLog(`🛠️ 激活单路硬跳转：开赴第 ${Math.floor(start/50) + 1} 页...`);
 
-        // 执行完硬跳重定向后，依靠浏览器彻底刷新来释放内存，锁无需手动释放
         window.location.href = url.toString();
     }
 
