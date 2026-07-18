@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣小组黑帖雷达（石榴红海鲜号 - 讨论区版 v1.7.33 黄金内核版）
+// @name         豆瓣小组黑帖雷达（石榴红海鲜号 - 讨论区版 v1.7.35 终极聚歼版）
 // @namespace    http://tampermonkey.net/
-// @version      1.7.33
-// @description  100%复刻黄金点击内核。引入全生命周期航道硬阻断，彻底斩断异步流在高频换页时导致的“瞬间漂移、连跃十几页”的严重 Bug。
+// @version      1.7.35
+// @description  移除所有人工审判和黑子判断，切入目标直接无条件执行黄金三连开火，配合全生命周期翻页防漂移锁，实现地毯式全面清场。
 // @author       海鲜
 // @match        *://www.douban.com/group/751504/discussion*
 // @match        *://www.douban.com/group/topic/*
@@ -13,19 +13,19 @@
 (function() {
     'use strict';
 
-    // 🔬 【核心黑称词库】
+    // 🔬 【核心黑称词库】—— 只要包含以下字眼，全量锁定，一个不放过
     const BLACK_WORDS = ["🐟", "鱼", "小踩鱼", "踩鱼", "ooo全球普通人", "🐊", "鳄鱼", "鳄"];
 
     // 🎯 【小组讨论区专属黄金弹药库】—— 100%原封不动复刻原版黄金压制分类
     const SEAFOOD_TARGETS = [
         ["饭圈乱象", "水军"], ["饭圈乱象", "引战"], ["饭圈乱象", "造谣"], ["饭圈乱象", "爆料"],
         ["网络暴力", "谩骂"], ["网络暴力", "其他"], ["网络暴力", "煽动"],
-        ["辱骂攻击", "人身攻击"], ["辱骂攻击", "侮辱谩骂"], ["色情低俗", "其他色情低俗信息"]
+        ["辱骂攻击", "人身攻击"], ["辱骂攻击", "侮辱谩骂"]
     ];
 
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-    let panel, statusText, logArea, judgeArea;
+    let panel, statusText, logArea;
     let isSubmitting = false;
     let mouseX = 0, mouseY = 0;
     let globalDispatcherLock = false;
@@ -57,24 +57,6 @@
             localStorage.setItem('db_seafood_finished_topics', JSON.stringify(list));
         }
     };
-
-    // 🔒【唯一ID黑名单库】
-    const getBlackUserIDs = () => JSON.parse(localStorage.getItem('db_group_black_user_ids') || '[]');
-    const addBlackUserID = (userId, nickname) => {
-        if (!userId) return;
-        let list = getBlackUserIDs();
-        if (!list.includes(userId)) {
-            list.push(userId);
-            localStorage.setItem('db_group_black_user_ids', JSON.stringify(list));
-            addLog(`👤 铁血入册：已将唯一 ID [${userId}] (${nickname || 'momo'}) 锁进黑名单库！`);
-        }
-    };
-
-    function extractUserId(href) {
-        if (!href) return null;
-        const match = href.match(/\/people\/([^/]+)/);
-        return match ? match[1].trim() : null;
-    }
 
     // 🎯 100% 还原短评经典原版模拟鼠标轨迹宏
     async function simulateMouseMove(toEl) {
@@ -135,7 +117,7 @@
 
         const header = document.createElement('div');
         header.style.cssText = `display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:8px;`;
-        header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d">🐙 海鲜黄金雷达 v1.7.33</span>`;
+        header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d">🐙 海鲜黄金雷达 v1.7.35</span>`;
 
         const actionBtn = document.createElement('button');
         actionBtn.innerText = getAutoStatus() ? '⏹ 停止雷达' : '🐟 开启雷达';
@@ -148,7 +130,6 @@
                 actionBtn.style.backgroundColor = '#00b4d8';
                 addLog('🚨 雷达已强行关闭');
                 localStorage.removeItem('db_seafood_harvest_queue');
-                if (judgeArea) judgeArea.style.display = 'none';
             } else {
                 setAutoStatus('true');
                 actionBtn.innerText = '⏹ 停止雷达';
@@ -165,12 +146,10 @@
         statusText.innerText = '等待指令...';
         panel.appendChild(statusText);
 
-        judgeArea = document.createElement('div');
-        judgeArea.style.cssText = `display:none;margin-bottom:12px;padding:10px;background:rgba(255,255,255,0.05);border-radius:8px;border:1px dashed #475569;`;
-        panel.appendChild(judgeArea);
-
         logArea = document.createElement('div');
-        logArea.style.cssText = `height:140px;background:rgba(0,0,0,0.4);border-radius:6px;padding:8px;overflow-y:auto;font-size:11px;line-height:1.4;color:#cbd5e1;`;
+        logArea.style.cssText = `height:180px;background:rgba(0,0,0,0.4);border-radius:6px;padding:8px;overflow-y:auto;font-size:11px;line-height:1.4;color:#cbd5e1;`;
+        panel.appendChild(logArea);
+
         document.body.appendChild(panel);
     }
 
@@ -195,7 +174,6 @@
         const isTopic = window.location.href.includes('/group/topic/');
 
         if (isList) {
-            if (judgeArea) judgeArea.style.display = 'none';
             await handleListPage();
         } else if (isTopic) {
             await handleTopicPage();
@@ -239,7 +217,6 @@
         }
 
         if (localStorage.getItem('db_seafood_page_harvesting') === 'true' && queue.length === 0) {
-            // 🛠️【全生命周期拦截点A】：清空收割标记，切断重入土壤
             localStorage.removeItem('db_seafood_page_harvesting');
             addLog('🏆 本页目标已全数收割！自动开赴下一页...');
             statusText.innerText = '🎉 本页锁定目标已全数轰炸完一遍！3秒后自动跃迁下一页...';
@@ -252,12 +229,10 @@
         await sleep(1500);
 
         const rows = document.querySelectorAll('table.olt tr');
-        const blackUserIDs = getBlackUserIDs();
         let freshlyBuiltQueue = [];
 
         for (let row of rows) {
             const linkEl = row.querySelector('td.title a');
-            const authorEl = row.querySelector('td[nowrap="nowrap"] a, td:nth-child(2) a');
             if (!linkEl) continue;
 
             const href = linkEl.getAttribute('href') || "";
@@ -268,20 +243,14 @@
             const titleText = linkEl.getAttribute('title') || linkEl.innerText || "";
             const titleHtml = linkEl.innerHTML || "";
 
-            const authorHref = authorEl ? authorEl.getAttribute('href') : "";
-            const authorId = extractUserId(authorHref);
-
+            // 🎯 地毯式无差别锁死：只要标题包含黑称词，无条件直接拦截
             const hitWord = BLACK_WORDS.find(word => titleText.includes(word) || titleHtml.includes(word));
-            const isBlackUser = authorId && blackUserIDs.includes(authorId);
 
-            if (hitWord || isBlackUser) {
+            if (hitWord) {
                 row.style.outline = '3px solid #ff4d4d';
                 row.style.background = 'rgba(255,77,77,0.06)';
                 linkEl.style.color = '#ff4d4d';
                 linkEl.style.fontWeight = 'bold';
-                if (isBlackUser && !row.innerHTML.includes('[☠️名单黑子]')) {
-                    row.innerHTML += `<span style="color:#ff4d4d;font-size:11px;margin-left:10px;font-weight:bold;">[☠️名单黑子]</span>`;
-                }
 
                 freshlyBuiltQueue.push({ url: href, id: topicId, title: titleText.substring(0, 15) });
             }
@@ -304,60 +273,24 @@
         }
     }
 
-    // 🏛️ 2. 详情区
+    // 🏛️ 2. 详情区 —— 核心改造：彻底取消黑子判定和人工对话框，进来就无条件连击开火！
     async function handleTopicPage() {
         const curTopicId = window.location.href.match(/\/topic\/(\d+)/)?.[1];
-        const authorNode = document.querySelector('.topic-doc .from a, .sns-bar-author a') || Array.from(document.querySelectorAll('a')).find(el => el.href.includes('/people/'));
-        const authorHref = authorNode ? authorNode.getAttribute('href') : "";
-        const authorId = extractUserId(authorHref);
-        const authorName = authorNode ? authorNode.innerText.trim() : "momo";
 
-        const blackUserIDs = getBlackUserIDs();
-        const isPreBlacklisted = authorId && blackUserIDs.includes(authorId);
+        statusText.innerHTML = `<span style="color:#ff4d4d">☠️ 锁定目标！黄金三连击流正在无条件释放开火...</span>`;
+        addLog(`🔥 铁血降临，不设人工审判，直接唤醒黄金异步连射内核...`);
+        await sleep(1000);
 
-        if (isPreBlacklisted) {
-            statusText.innerHTML = `<span style="color:#ff4d4d">☠️ 命中名单黑子：[${authorName}]！正在释放黄金三连击流...</span>`;
-            addLog(`🎯 唯一 ID [${authorId}] 是老熟人，直接全自动连击开火！`);
-            await sleep(800);
-            execute178TripleFlow(curTopicId);
-        } else {
-            statusText.innerHTML = `<span style="color:#00e575">⚖️ 请海鲜老板审判！发帖人: [${authorName}]</span>`;
-            showJudgementInterface(authorId, authorName, curTopicId);
-        }
+        execute178TripleFlow(curTopicId);
     }
 
-    function showJudgementInterface(authorId, authorName, curTopicId) {
-        if (!judgeArea) return;
-        judgeArea.innerHTML = `
-            <div style="font-size:12px;margin-bottom:8px;text-align:center;color:#e2e8f0;">该帖子是黑是红？</div>
-            <div style="display:flex;gap:10px;justify-content:center;">
-                <button id="btn-is-black" style="background:#d90429;color:white;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-size:12px;">🔴 是黑帖！清脆三连击</button>
-                <button id="btn-is-red" style="background:#38bdf8;color:black;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-size:12px;">🟢 误伤了！撤退放行</button>
-            </div>
-        `;
-        judgeArea.style.display = 'block';
-
-        document.getElementById('btn-is-black').onclick = () => {
-            judgeArea.style.display = 'none';
-            if (authorId) addBlackUserID(authorId, authorName);
-            addLog(`🔥 确认为黑帖！唤醒黄金异步连射内核...`);
-            execute178TripleFlow(curTopicId);
-        };
-
-        document.getElementById('btn-is-red').onclick = () => {
-            judgeArea.style.display = 'none';
-            if (curTopicId) addFinishedTopic(curTopicId);
-            addLog(`🕊️ 放行，原路物理后退...`);
-            setTimeout(() => { returnToContainer(); }, 400);
-        };
-    }
-
+    // 🚀【100%完整融合短评黄金原版点击逻辑：三连高速连射引擎】
     async function execute178TripleFlow(curTopicId) {
         let shuffledRoutes = [...SEAFOOD_TARGETS].sort(() => 0.5 - Math.random());
 
         for (let i = 1; i <= 3; i++) {
             if (!getAutoStatus()) return;
-            statusText.innerHTML = `🚀 <b style="color:#ff4d4d">黄金内核：第 ${i} / 3 发连续发射中...</b>`;
+            statusText.innerHTML = `🚀 <b style="color:#ff4d4d">黄金内核：第 ${i} / 3 发连续开火中...</b>`;
 
             const mainContentArea = document.querySelector('.topic-doc, #link-report, .article, .sns-bar');
             let reportBtn = mainContentArea ? mainContentArea.querySelector('a.report, .report') : null;
@@ -479,12 +412,11 @@
         }
     }
 
-    // 🛠️【全生命周期闭环翻页器】：上锁的同时彻底掏空残留异步参数
+    // 🛠️【全生命周期闭环翻页器】
     async function navigateToNextPage() {
         if (pageNavigationLock) return;
         pageNavigationLock = true;
 
-        // 🛠️【全生命周期拦截点B】：翻页离场一瞬间，清除所有本地列表判断标记，使并行的异步链条无法借尸还魂
         localStorage.removeItem('db_seafood_harvest_queue');
         localStorage.removeItem('db_seafood_page_harvesting');
 
@@ -496,7 +428,6 @@
             if (nextBtn) {
                 nextBtn.click();
 
-                // 给页面离场 2.5 秒的漫长等待。在此期间，锁一直挂着，拒绝处理任何误触
                 await sleep(2500);
                 if (getAutoStatus() && window.location.href === oldUrl) {
                     executeHardPageJump();
