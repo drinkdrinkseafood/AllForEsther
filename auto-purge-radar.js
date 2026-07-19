@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         🐙 海鲜黄金雷达（乐子组受死吧 杀杀杀）
 // @namespace    http://tampermonkey.net/
-// @version      1.7.38
+// @version      1.7.39
 // @description  100%复刻黄金点击内核。无差别地毯式清场，打完直接强砸母港物理重定向（location.replace），彻底轰杀一切强缓存死锁。
 // @author       海鲜
 // @match        *://www.douban.com/group/751504/discussion*
@@ -16,10 +16,13 @@
     // 🔬 【核心黑称词库】—— 包含即锁死，一个不放过
     const BLACK_WORDS = ["🐟", "鱼", "小踩鱼", "踩鱼", "ooo全球普通人", "🐊", "鳄鱼", "鳄"];
 
+    // 🛡️ 【白名单豁免词库】—— 遇到这些词直接放行，绝不误伤
+    const WHITE_WORDS = ["鲈鱼", "🐟正", "煮鱼"];
+
     // 🎯 【小组讨论区专属黄金弹药库】—— 100%原封不动复刻原版黄金压制分类
     const SEAFOOD_TARGETS = [
-        ["饭圈乱象", "水军"], ["饭圈乱象", "引战"], ["饭圈乱象", "造谣"],
-        ["网络暴力", "谩骂"], ["网络暴力", "煽动"],
+        ["饭圈乱象", "水军"], ["饭圈乱象", "引战"], ["饭圈乱象", "造谣"], ["饭圈乱象", "爆料"],
+        ["网络暴力", "谩骂"], ["网络暴力", "其他"], ["网络暴力", "煽动"],
         ["辱骂攻击", "人身攻击"], ["辱骂攻击", "侮辱谩骂"], ["色情低俗", "低俗内容"]
     ];
 
@@ -117,7 +120,6 @@
 
         const header = document.createElement('div');
         header.style.cssText = `display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:8px;`;
-        // 🛠️【完全修正点】：把之前写死的旧标题彻底换成老板专属新战号
         header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d;font-size:11.5px;">🐙 海鲜黄金雷达（乐子组受死吧 杀杀杀）</span>`;
 
         const actionBtn = document.createElement('button');
@@ -245,7 +247,18 @@
 
             const hitWord = BLACK_WORDS.find(word => titleText.includes(word) || titleHtml.includes(word));
 
+            // 🛡️ 智能白名单避障核对点
+            let isWhitelisted = false;
             if (hitWord) {
+                const hitWhite = WHITE_WORDS.find(whiteWord => titleText.includes(whiteWord) || titleHtml.includes(whiteWord));
+                if (hitWhite) {
+                    isWhitelisted = true;
+                    console.log(`🕊️ 雷达智能避障放行：[${titleText.substring(0,10)}...] 命中安全词 [${hitWhite}]`);
+                }
+            }
+
+            // ⚔️ 只有命中黑称且未落入白名单的才收割
+            if (hitWord && !isWhitelisted) {
                 row.style.outline = '3px solid #ff4d4d';
                 row.style.background = 'rgba(255,77,77,0.06)';
                 linkEl.style.color = '#ff4d4d';
