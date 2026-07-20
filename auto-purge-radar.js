@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         🐙 海鲜黄金雷达（乐子组受死吧 杀杀杀）
+// @name         Octopus 海鲜黄金雷达（乐子组受死吧 杀杀杀）
 // @namespace    http://tampermonkey.net/
-// @version      1.7.39
-// @description  100%复刻黄金点击内核。无差别地毯式清场，打完直接强砸母港物理重定向（location.replace），彻底轰杀一切强缓存死锁。
+// @version      1.7.50
+// @description  核心投诉与点击 100% 原版未动。重写翻页机制为【官方分页超链接锚定算法】，彻底根治因异步双击导致累加过载、从而精准多跳一页的 Bug。
 // @author       海鲜
 // @match        *://www.douban.com/group/751504/discussion*
 // @match        *://www.douban.com/group/topic/*
@@ -17,7 +17,7 @@
     const BLACK_WORDS = ["🐟", "鱼", "小踩鱼", "踩鱼", "ooo全球普通人", "🐊", "鳄鱼", "鳄"];
 
     // 🛡️ 【白名单豁免词库】—— 遇到这些词直接放行，绝不误伤
-    const WHITE_WORDS = ["鲈鱼", "🐟正", "煮鱼", "鱼少", "鱼烧", "注水鱼", "注水🐟", "🐟烧", "内鱼", "内🐟"];
+    const WHITE_WORDS = ["鲈鱼", "🐟正", "煮鱼", "鱼少", "鱼烧", "注水鱼", "注水🐟", "🐟烧", "内鱼", "内🐟", "鲨鱼哥哥"];
 
     // 🎯 【小组讨论区专属黄金弹药库】—— 100%原封不动复刻原版黄金压制分类
     const SEAFOOD_TARGETS = [
@@ -120,7 +120,7 @@
 
         const header = document.createElement('div');
         header.style.cssText = `display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:8px;`;
-        header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d;font-size:11.5px;">🐙 海鲜黄金雷达（乐子组受死吧 杀杀杀）</span>`;
+        header.innerHTML = `<span style="font-weight:bold;color:#ff4d4d;font-size:11.5px;">🐙 海鲜黄金雷达 v1.7.50</span>`;
 
         const actionBtn = document.createElement('button');
         actionBtn.innerText = getAutoStatus() ? '⏹ 停止雷达' : '🐟 开启雷达';
@@ -199,6 +199,15 @@
 
     // 🗺️ 1. 列表区
     async function handleListPage() {
+        const rowsCheck = document.querySelectorAll('table.olt tr');
+        if (rowsCheck.length < 5) {
+            statusText.innerText = '海域洋流不稳定，正在等候数据面板渲染定型...';
+            await sleep(1000);
+            globalDispatcherLock = false;
+            runDispatcher();
+            return;
+        }
+
         let queue = getTaskQueue();
         const finishedList = getFinishedTopics();
 
@@ -220,9 +229,36 @@
         }
 
         if (localStorage.getItem('db_seafood_page_harvesting') === 'true' && queue.length === 0) {
+
+            // 实机检查是否还有残留红靶子
+            let actualRemainingTargets = 0;
+            const liveRows = document.querySelectorAll('table.olt tr');
+            for (let row of liveRows) {
+                const link = row.querySelector('td.title a');
+                if (!link) continue;
+                const href = link.getAttribute('href') || "";
+                const topicId = href.match(/\/topic\/(\d+)/)?.[1] || href;
+                if (finishedList.includes(topicId)) continue;
+                const titleText = link.getAttribute('title') || link.innerText || "";
+                const hitWord = BLACK_WORDS.find(word => titleText.includes(word));
+                if (hitWord) {
+                    const hitWhite = WHITE_WORDS.find(whiteWord => titleText.includes(whiteWord));
+                    if (!hitWhite) actualRemainingTargets++;
+                }
+            }
+
+            if (actualRemainingTargets > 0) {
+                addLog(`⚠ 触发异步截停锁：页面尚存 ${actualRemainingTargets} 个靶点，强行校准，拦截换页...`);
+                localStorage.removeItem('db_seafood_page_harvesting');
+                await sleep(500);
+                globalDispatcherLock = false;
+                runDispatcher();
+                return;
+            }
+
             localStorage.removeItem('db_seafood_page_harvesting');
             addLog('🏆 本页目标已全数收割！自动开赴下一页...');
-            await sleep(100);
+            await sleep(500);
             if (getAutoStatus()) navigateToNextPage();
             return;
         }
@@ -247,17 +283,14 @@
 
             const hitWord = BLACK_WORDS.find(word => titleText.includes(word) || titleHtml.includes(word));
 
-            // 🛡️ 智能白名单避障核对点
             let isWhitelisted = false;
             if (hitWord) {
                 const hitWhite = WHITE_WORDS.find(whiteWord => titleText.includes(whiteWord) || titleHtml.includes(whiteWord));
                 if (hitWhite) {
                     isWhitelisted = true;
-                    console.log(`🕊️ 雷达智能避障放行：[${titleText.substring(0,10)}...] 命中安全词 [${hitWhite}]`);
                 }
             }
 
-            // ⚔️ 只有命中黑称且未落入白名单的才收割
             if (hitWord && !isWhitelisted) {
                 row.style.outline = '3px solid #ff4d4d';
                 row.style.background = 'rgba(255,77,77,0.06)';
@@ -280,7 +313,7 @@
             await forceNavigateToTarget(first.id, first.url);
         } else {
             statusText.innerText = '🚢 本页安全。自动巡航换页中...';
-            await sleep(100);
+            await sleep(500);
             if (getAutoStatus()) navigateToNextPage();
         }
     }
@@ -288,11 +321,9 @@
     // 🏛️ 2. 详情区
     async function handleTopicPage() {
         const curTopicId = window.location.href.match(/\/topic\/(\d+)/)?.[1];
-
         statusText.innerHTML = `<span style="color:#ff4d4d">☠️ 锁定目标！黄金三连击流正在无条件释放开火...</span>`;
         addLog(`🔥 铁血降临，不设人工审判，直接唤醒黄金异步连射内核...`);
         await sleep(1000);
-
         execute178TripleFlow(curTopicId);
     }
 
@@ -422,6 +453,7 @@
         window.location.replace(targetDestination);
     }
 
+    // 🛠️【完全重写：官方分页超链接精确锁】：彻底根除累加步长过载导致的跳页问题
     async function navigateToNextPage() {
         if (pageNavigationLock) return;
         pageNavigationLock = true;
@@ -429,12 +461,29 @@
         localStorage.removeItem('db_seafood_harvest_queue');
         localStorage.removeItem('db_seafood_page_harvesting');
 
+        // 🏹 现地捕获小组底部的官方超链接按钮
+        const paginator = document.querySelector('.paginator');
+        if (paginator) {
+            // 精准抓取指向下一大区的官方 "后页 >" 节点链接
+            const nextLinkEl = paginator.querySelector('.next a') || Array.from(paginator.querySelectorAll('a')).find(el => el.innerText.includes('后页'));
+            const nextHref = nextLinkEl ? nextLinkEl.getAttribute('href') : null;
+
+            if (nextHref) {
+                addLog(`🚀 精准对齐官方分页：正在全速开赴下一合规海域...`);
+                pageNavigationLock = false; // 解锁
+                window.location.replace(nextHref); // 🔒 无论并发触发多少次，强砸的都是官方写死的唯一正确第2页网址！
+                return;
+            }
+        }
+
+        // 🗺️ 兜底算法（仅在完全找不到分页器时进行安全的数学降级计算）
         const url = new URL(window.location.href);
         let start = parseInt(url.searchParams.get('start') || '0', 10);
         start += 50;
         url.searchParams.set('start', start);
 
-        addLog(`🚀 纯物理强跳：全速离场，开赴第 ${Math.floor(start/50) + 1} 页...`);
+        addLog(`🚀 降维步进强跳：正在换赴第 ${Math.floor(start/50) + 1} 页...`);
+        pageNavigationLock = false;
         window.location.replace(url.toString());
     }
 
