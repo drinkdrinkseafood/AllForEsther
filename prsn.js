@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.8.0 短评七重火炮版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.8.1 节奏平稳版）
 // @namespace    http://tampermonkey.net/
-// @version      6.8.0
-// @description  基于 v6.7.0 核心。针对每个低分短评连续释放 7 次举报；支持“引战”与“影响评分公正性”等无子类直接提交；其他逻辑100%原样保留。
+// @version      6.8.1
+// @description  基于 v6.8.0 核心。增加连发间弹窗彻底关闭、DOM清理与多重节奏停顿，彻底消除7连发时的混乱与连续寻轨失败。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -23,7 +23,7 @@
         ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性"],
 
         // ==================== 🗺️ 常规防御区 ====================
-        ["饭圈乱象", "网络水军"], ["饭圈乱象", "造谣爆料"],
+        ["饭圈乱象", "网络水军"], ["饭圈乱象", "挂人引战"], ["饭圈乱象", "造谣爆料"],
         ["饭圈乱象", "干扰舆论"],
 
         ["不实信息", "虚假新闻"], ["不实信息", "社会谣言"]
@@ -141,7 +141,7 @@
         header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
         const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
         statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.8.0</b>';
+        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.8.1</b>';
         titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
 
         const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
@@ -250,16 +250,21 @@
             updateProgress(i + 1, targetComments.length, `🦞 锁定非法暗流：<strong>${userName}</strong>`, false);
             highlightUserName(comment);
 
-            if (forceCloseModal()) await sleep(500);
+            // 🎯【清理防卡死】彻底关闭并清理残留旧弹窗
+            forceCloseModal();
+            await sleep(800);
             comment.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            await sleep(1500 + Math.random() * 1000);
+            await sleep(1200 + Math.random() * 800);
 
             if (!getAutoStatus()) { stopAutoReport(); return; }
 
-            // 🎯【关键修改】：针对同一个目标评论，连续打出 7 次火炮！
             let shuffledRoutes = [...SEAFOOD_TARGETS].sort(() => 0.5 - Math.random());
 
             for (let shot = 1; shot <= 7; shot++) {
+                if (!getAutoStatus()) { stopAutoReport(); return; }
+
+                // 🛑 每发开火前，先死等 1 秒确保上一发的闭合动画彻底结束
+                await sleep(1000);
                 if (!getAutoStatus()) { stopAutoReport(); return; }
 
                 // 找“投诉”或“举报”按钮
@@ -274,9 +279,9 @@
                 addLog(`📡 [${userName}] 第 ${shot}/7 发：探测弹窗加载...`);
                 const ready = await waitForSkeletonToFade(15000);
                 if (!ready) {
-                    addLog(`<span style="color:orange">⚠ 弹窗加载超时，跳过本次打击。</span>`);
+                    addLog(`<span style="color:orange">⚠ 弹窗加载超时，清理强关并跳过本次。</span>`);
                     forceCloseModal();
-                    await sleep(500);
+                    await sleep(1500);
                     continue;
                 }
 
@@ -299,7 +304,6 @@
 
                     dispatchRealClick(parentOption);
 
-                    // 💡 如果有子类文案，找子类；如果没有，直接跳过找子类，进入提交
                     if (childText && childText.trim() !== "") {
                         addLog(`📂 大分类已点击，等待子选项动画...`);
                         await sleep(1500 + Math.random() * 500);
@@ -330,9 +334,9 @@
                                 innerRadio.dispatchEvent(new Event('change', { bubbles: true }));
                             }
                         } else {
-                            addLog(`<span style="color:orange">⚠ 子选项 [${childText}] 寻轨失败，跳过本次。</span>`);
+                            addLog(`<span style="color:orange">⚠ 子选项 [${childText}] 寻轨失败，强制清场跳过。</span>`);
                             forceCloseModal();
-                            await sleep(800);
+                            await sleep(1500);
                             continue;
                         }
                     } else {
@@ -352,9 +356,10 @@
                         if (!isSubmitting) {
                             isSubmitting = true;
                             submitBtn.click();
-                            addLog(`<span style="color:#00e575">✔ 第 ${shot}/7 发炮弹成功投送！[${parentText}${childText ? '➔' + childText : ''}]</span>`);
+                            addLog(`<span style="color:#00e575">✔ 第 ${shot}/7 发成功投送！[${parentText}${childText ? '➔' + childText : ''}]</span>`);
                             successCount++;
-                            await sleep(1500);
+                            // 🛑【提交后沉淀停顿】：强制死等 2.5 秒供后台消化
+                            await sleep(2500);
                             isSubmitting = false;
                         }
                     }
@@ -362,9 +367,9 @@
                     addLog(`<span style="color:red">✘ 一级大类 [${parentText}] 未加载响应</span>`);
                 }
 
-                await sleep(800);
+                // 🛑【强行关弹窗停顿】：把旧弹窗干掉并死等 1.5 秒
                 forceCloseModal();
-                await sleep(800);
+                await sleep(1500);
             }
 
             if (!getAutoStatus()) { stopAutoReport(); return; }
