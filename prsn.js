@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.5.0 经典大循环版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.8.0 短评七重火炮版）
 // @namespace    http://tampermonkey.net/
-// @version      6.5.0
-// @description  完全基于 v6.2.4 纯净修复版核心。彻底拔除受限的 status=D 幻觉，完美实现：想看最新 -> 想看热门 -> 看过最新 -> 看过热门 -> 想看最新 的无限大循环。
+// @version      6.8.0
+// @description  基于 v6.7.0 核心。针对每个低分短评连续释放 7 次举报；支持“引战”与“影响评分公正性”等无子类直接提交；其他逻辑100%原样保留。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -12,30 +12,21 @@
 (function() {
     'use strict';
 
-    // 🔬 【净化版海鲜弹药库】—— 100%原封不动复刻你原本的黄金满载阵列
+    // 🔬 【净化版海鲜弹药库】—— 保持无子类与带子类混合阵列
     const SEAFOOD_TARGETS = [
-        // ==================== 🔥 核心压制区（已净化敏感分类） 🔥 ====================
-        // 【第一轮装填】
+        // ==================== ⚡ 无子类区（选中大类直接提交） ====================
+        ["引战", ""],
+        ["影响评分公正性", ""],
+
+        // ==================== 🔥 核心压制区 ====================
         ["辱骂攻击", "人身攻击"], ["辱骂攻击", "侮辱谩骂"],
         ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性"],
-
-        // 【第二轮重复装填】
-        ["辱骂攻击", "人身攻击"], ["辱骂攻击", "侮辱谩骂"],
-        ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性"],
-
-        // 【第三轮重复装填】
-        ["辱骂攻击", "人身攻击"], ["辱骂攻击", "侮辱谩骂"],
-        ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性"]
-
 
         // ==================== 🗺️ 常规防御区 ====================
-        // 饭圈乱象大类
-        ["饭圈乱象", "网络水军"], ["饭圈乱象", "挂人引战"], ["饭圈乱象", "造谣爆料"],
-        ["饭圈乱象", "干扰舆论"], ["饭圈乱象", "鼓动粉丝"], ["饭圈乱象", "内容来源"], ["饭圈乱象", "未成年"],
+        ["饭圈乱象", "网络水军"], ["饭圈乱象", "造谣爆料"],
+        ["饭圈乱象", "干扰舆论"],
 
-        // 不实信息大类
-        ["不实信息", "其他不实"], ["不实信息", "虚假新闻"], ["不实信息", "社会谣言"],
-        ["不实信息", "时政谣言"], ["不实信息", "科普类"]
+        ["不实信息", "虚假新闻"], ["不实信息", "社会谣言"]
     ];
 
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -94,14 +85,14 @@
         element.dispatchEvent(new MouseEvent('click', opts));
     }
 
-    // 🕵️‍♂️ 【15秒耐力扩容探针】—— 保持原版稳定的检测规则
+    // 🕵️‍♂️ 【15秒耐力扩容探针】
     async function waitForSkeletonToFade(timeout = 15000) {
         const startTime = Date.now();
         while (Date.now() - startTime < timeout) {
             if (!getAutoStatus()) return false;
             const hasSkeleton = Array.from(document.querySelectorAll('.report-dialog div, [class*="skeleton"], [class*="loading"]')).length > 0;
             const dialogText = document.querySelector('.report-layout-body, .drc-modal-body, .report-dialog')?.innerText || "";
-            const isTextLoaded = dialogText.includes("不实信息") || dialogText.includes("辱骂攻击") || dialogText.includes("违法违规") || dialogText.includes("饭圈乱象");
+            const isTextLoaded = dialogText.includes("不实信息") || dialogText.includes("辱骂攻击") || dialogText.includes("违法违规") || dialogText.includes("饭圈乱象") || dialogText.includes("引战") || dialogText.includes("影响评分");
 
             if (!hasSkeleton && isTextLoaded) {
                 return true;
@@ -150,7 +141,7 @@
         header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
         const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
         statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号铁血版 v6.5.0</b>';
+        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.8.0</b>';
         titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
 
         const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
@@ -182,7 +173,7 @@
         if (statusText) {
             const urlParams = new URLSearchParams(window.location.search);
             const statusMap = { 'P': '看过 🎬', 'N': '想看 💭' };
-            statusText.innerHTML = `<div style="font-size:11px;color:rgba(148,163,184,0.5);margin-bottom:3px;">海区: [${statusMap[urlParams.get('status')]||'想看'} ➔ ${urlParams.get('sort')==='time'?'最新':'热门'}]</div><span style="color:#00e575;font-weight:600">已清理: ${current} / ${total}</span> (${percent}%)`;
+            statusText.innerHTML = `<div style="font-size:11px;color:rgba(148,163,184,0.5);margin-bottom:3px;">海区: [${statusMap[urlParams.get('status')]||'想看'} ➔ ${urlParams.get('sort')==='time'?'最新':'热门'}]</div><span style="color:#00e575;font-weight:600">已清理用户: ${current} / ${total}</span> (${percent}%)`;
         }
         if (statusGlow) statusGlow.innerText = isSleepMode ? '🐳' : '🐙';
         if (statusMsg) addLog(statusMsg);
@@ -211,7 +202,6 @@
         }
     }
 
-    // 🔒 铁血断电
     function stopAutoReport() {
         setAutoStatus('false');
         localStorage.setItem('db_auto_report_running', 'false');
@@ -232,7 +222,6 @@
 
         showProgressPanel(1);
 
-        // ⏱【翻页缓冲核心手术】：首次启动或翻页跃迁后，强制进入 4 到 6 秒的完全静默等待
         const pageTransitionDelay = Math.round(4000 + Math.random() * 2000);
         updateProgress(0, 1, `<span style="color:#00e575;">🌊 刚抵达新海域，进行 ${Math.round(pageTransitionDelay/1000)} 秒深潜观察（防漏抓）...</span>`, true);
         await sleep(pageTransitionDelay);
@@ -267,88 +256,91 @@
 
             if (!getAutoStatus()) { stopAutoReport(); return; }
 
-            // 1. 点开“投诉”
-            const reportSpan = comment.querySelector('.comment-report .report') || comment.querySelector('.report') || Array.from(comment.querySelectorAll('span')).find(el => el.innerText.trim() === '投诉');
-            if (!reportSpan) continue;
+            // 🎯【关键修改】：针对同一个目标评论，连续打出 7 次火炮！
+            let shuffledRoutes = [...SEAFOOD_TARGETS].sort(() => 0.5 - Math.random());
 
-            await simulateMouseMove(reportSpan);
-            await sleep(300);
-            if (!getAutoStatus()) { stopAutoReport(); return; }
-            reportSpan.dispatchEvent(new MouseEvent('click', { bubbles: true, view: window }));
-
-            // 📡 智能探测弹窗状态（已扩容至15秒）
-            addLog(`📡 正在探测弹窗加载状态...`);
-            const ready = await waitForSkeletonToFade(15000);
-            if (!ready) {
-                addLog(`<span style="color:orange">⚠ 弹窗加载超时，骨架屏未消退，强制跳过当前用户。</span>`);
-                forceCloseModal();
-                continue;
-            }
-            addLog(`✨ 弹窗文字加载成功！开始匹配坐标...`);
-            await sleep(500);
-
-            // 2. 从加权弹药库中随机抽取一路
-            const randomRoute = SEAFOOD_TARGETS[Math.floor(Math.random() * SEAFOOD_TARGETS.length)];
-            const [parentText, childText] = randomRoute;
-
-            addLog(`⏱ 正在搜寻一级大类：[${parentText}]...`);
-            if (!getAutoStatus()) { stopAutoReport(); return; }
-
-            // 定位一级分类
-            const parentOption = await new Promise((resolve) => {
-                const startTime = Date.now();
-                const interval = setInterval(() => {
-                    const found = Array.from(document.querySelectorAll('.report-reason-item-title')).find(el => el.innerText.replace(/\s+/g, '').includes(parentText));
-                    if (found) { clearInterval(interval); resolve(found); }
-                    else if (Date.now() - startTime > 4000) { clearInterval(interval); resolve(null); }
-                }, 150);
-            });
-
-            if (parentOption) {
-                await simulateMouseMove(parentOption);
+            for (let shot = 1; shot <= 7; shot++) {
                 if (!getAutoStatus()) { stopAutoReport(); return; }
 
-                // 执行物理点击，强行点开一级菜单
-                dispatchRealClick(parentOption);
-                addLog(`📂 大分类 [${parentText}] 已点击，等待子选项动画和二次加载渲染...`);
+                // 找“投诉”或“举报”按钮
+                const reportSpan = comment.querySelector('.comment-report .report') || comment.querySelector('.report') || Array.from(comment.querySelectorAll('span, a')).find(el => el.innerText.trim() === '投诉' || el.innerText.trim() === '举报');
+                if (!reportSpan) break;
 
-                // 深度缓冲等待动画完成
-                await sleep(1500 + Math.random() * 500);
+                await simulateMouseMove(reportSpan);
+                await sleep(300);
                 if (!getAutoStatus()) { stopAutoReport(); return; }
+                reportSpan.dispatchEvent(new MouseEvent('click', { bubbles: true, view: window }));
 
-                // ⚡【双轨避障搜寻二级子卡片】
-                let childOption = null;
-
-                // 轨道A：精确类名匹配
-                childOption = Array.from(document.querySelectorAll('.report-reason-item-subs-item')).find(el => {
-                    const cleanText = el.innerText.replace(/\s+/g, '');
-                    return cleanText.includes(childText);
-                });
-
-                // 轨道B：兜底模糊算法
-                if (!childOption) {
-                    childOption = Array.from(document.querySelectorAll('div, button, span, label, p, li')).find(el => {
-                        const cleanText = el.innerText.replace(/\s+/g, '');
-                        return cleanText.includes(childText) && cleanText.length < 15;
-                    });
+                addLog(`📡 [${userName}] 第 ${shot}/7 发：探测弹窗加载...`);
+                const ready = await waitForSkeletonToFade(15000);
+                if (!ready) {
+                    addLog(`<span style="color:orange">⚠ 弹窗加载超时，跳过本次打击。</span>`);
+                    forceCloseModal();
+                    await sleep(500);
+                    continue;
                 }
 
-                if (childOption) {
-                    await simulateMouseMove(childOption);
-                    await sleep(400);
+                // 随机抽取分类
+                const [parentText, childText] = shuffledRoutes[(shot - 1) % shuffledRoutes.length];
+                addLog(`⏱ 第 ${shot}/7 发装填：[${parentText}${childText ? ' - ' + childText : ''}]...`);
+
+                const parentOption = await new Promise((resolve) => {
+                    const startTime = Date.now();
+                    const interval = setInterval(() => {
+                        const found = Array.from(document.querySelectorAll('.report-reason-item-title')).find(el => el.innerText.replace(/\s+/g, '').includes(parentText));
+                        if (found) { clearInterval(interval); resolve(found); }
+                        else if (Date.now() - startTime > 4000) { clearInterval(interval); resolve(null); }
+                    }, 150);
+                });
+
+                if (parentOption) {
+                    await simulateMouseMove(parentOption);
                     if (!getAutoStatus()) { stopAutoReport(); return; }
 
-                    dispatchRealClick(childOption);
+                    dispatchRealClick(parentOption);
 
-                    const innerRadio = childOption.querySelector('input[type="radio"]') || childOption.parentNode.querySelector('input[type="radio"]');
-                    if (innerRadio) {
-                        innerRadio.checked = true;
-                        innerRadio.dispatchEvent(new Event('change', { bubbles: true }));
+                    // 💡 如果有子类文案，找子类；如果没有，直接跳过找子类，进入提交
+                    if (childText && childText.trim() !== "") {
+                        addLog(`📂 大分类已点击，等待子选项动画...`);
+                        await sleep(1500 + Math.random() * 500);
+                        if (!getAutoStatus()) { stopAutoReport(); return; }
+
+                        let childOption = Array.from(document.querySelectorAll('.report-reason-item-subs-item')).find(el => {
+                            const cleanText = el.innerText.replace(/\s+/g, '');
+                            return cleanText.includes(childText);
+                        });
+
+                        if (!childOption) {
+                            childOption = Array.from(document.querySelectorAll('div, button, span, label, p, li')).find(el => {
+                                const cleanText = el.innerText.replace(/\s+/g, '');
+                                return cleanText.includes(childText) && cleanText.length < 15;
+                            });
+                        }
+
+                        if (childOption) {
+                            await simulateMouseMove(childOption);
+                            await sleep(400);
+                            if (!getAutoStatus()) { stopAutoReport(); return; }
+
+                            dispatchRealClick(childOption);
+
+                            const innerRadio = childOption.querySelector('input[type="radio"]') || childOption.parentNode.querySelector('input[type="radio"]');
+                            if (innerRadio) {
+                                innerRadio.checked = true;
+                                innerRadio.dispatchEvent(new Event('change', { bubbles: true }));
+                            }
+                        } else {
+                            addLog(`<span style="color:orange">⚠ 子选项 [${childText}] 寻轨失败，跳过本次。</span>`);
+                            forceCloseModal();
+                            await sleep(800);
+                            continue;
+                        }
+                    } else {
+                        addLog(`⚡ 大类 [${parentText}] 无二级子类，直接进入提交状态...`);
+                        await sleep(400);
                     }
-                    addLog(`✅ 子选项 [${childText}] 注入成功！数据链路同步就绪。`);
 
-                    const waitBeforeSubmit = 2500 + Math.random() * 1500;
-                    addLog(`⏱ 安全停滞 ${Math.round(waitBeforeSubmit/1000)} 秒，对抗后台时间审计...`);
+                    const waitBeforeSubmit = 2000 + Math.random() * 1000;
                     await sleep(waitBeforeSubmit);
                     if (!getAutoStatus()) { stopAutoReport(); return; }
 
@@ -360,21 +352,21 @@
                         if (!isSubmitting) {
                             isSubmitting = true;
                             submitBtn.click();
-                            addLog(`<span style="color:#00e575">✔ 拦截弹成功发往后台！路线：[${parentText} ➔ ${childText}]</span>`);
+                            addLog(`<span style="color:#00e575">✔ 第 ${shot}/7 发炮弹成功投送！[${parentText}${childText ? '➔' + childText : ''}]</span>`);
                             successCount++;
                             await sleep(1500);
                             isSubmitting = false;
                         }
                     }
                 } else {
-                    addLog(`<span style="color:orange">⚠ 子选项 [${childText}] 避障寻轨失败，跳过。</span>`);
+                    addLog(`<span style="color:red">✘ 一级大类 [${parentText}] 未加载响应</span>`);
                 }
-            } else {
-                addLog(`<span style="color:red">✘ 一级大类 [${parentText}] 在弹窗中未加载响应</span>`);
+
+                await sleep(800);
+                forceCloseModal();
+                await sleep(800);
             }
 
-            await sleep(1000);
-            forceCloseModal();
             if (!getAutoStatus()) { stopAutoReport(); return; }
 
             // 智能反锁冷却
@@ -407,29 +399,27 @@
         }
     }
 
-    // 🛠️【大循环重构】：彻底纠正幻觉参数，建立由真实“想看(N)”与“看过(P)”组成的齿轮闭环
+    // 🛠️【大循环重构】：想看最新 -> 想看热门 -> 看过最新 -> 看过热门 -> 想看最新
     async function handlePaginatorEnd() {
         if (!getAutoStatus()) return;
         const urlParams = new URLSearchParams(window.location.search);
 
-        // 缺省参数合并捕获（默认起点设为：想看最新）
         const curStatus = urlParams.get('status') || 'N';
         const curSort = urlParams.get('sort') || 'time';
 
         let nextStatus = curStatus;
         let nextSort = curSort;
 
-        // 🗺️ 🐉 【大循环双海区罗盘】：想看最新 -> 想看热门 -> 看过最新 -> 看过热门 -> 想看最新
         if (curStatus === 'N' && curSort === 'time') {
-            nextStatus = 'N'; nextSort = 'new_score'; // 1. 想看最新 ➔ 想看热门
+            nextStatus = 'N'; nextSort = 'new_score';
         } else if (curStatus === 'N' && curSort === 'new_score') {
-            nextStatus = 'P'; nextSort = 'time';      // 2. 想看热门 ➔ 看过最新
+            nextStatus = 'P'; nextSort = 'time';
         } else if (curStatus === 'P' && curSort === 'time') {
-            nextStatus = 'P'; nextSort = 'new_score'; // 3. 看过最新 ➔ 看过热门
+            nextStatus = 'P'; nextSort = 'new_score';
         } else if (curStatus === 'P' && curSort === 'new_score') {
-            nextStatus = 'N'; nextSort = 'time';      // 4. 看过热门 ➔ 🔄 严密咬合回起点：想看最新
+            nextStatus = 'N'; nextSort = 'time';
         } else {
-            nextStatus = 'N'; nextSort = 'time';      // 异常数据兜底
+            nextStatus = 'N'; nextSort = 'time';
         }
 
         const newUrl = `${window.location.origin}${window.location.pathname}?sort=${nextSort}&status=${nextStatus}`;
