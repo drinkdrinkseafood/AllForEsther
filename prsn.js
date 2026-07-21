@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.0 双阶段赞赏+七重火炮版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.3 单例防并发版）
 // @namespace    http://tampermonkey.net/
-// @version      6.9.0
-// @description  基于 v6.8.2 核心。新增 Pass 1 赞赏区（自动筛选未投票的四五星点赞）；Pass 2 维持经典7连发；航道保持【在看最新➔看过最新➔在看热门➔看过热门】。
+// @version      6.9.3
+// @description  基于 v6.9.2 核心。增加全局单例排他锁（isLoopRunning），彻底根除多重 startAutoReport 并发导致的日志混乱与虚假跃迁 Bug。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -12,20 +12,22 @@
 (function() {
     'use strict';
 
-    // 🔬 【净化版海鲜弹药库】—— 保持无子类与带子类混合阵列
+    // 🛡️【核心防卡死锁】：全静默拦截原生 alert 与 confirm
+    const noop = () => {};
+    if (typeof unsafeWindow !== 'undefined') {
+        unsafeWindow.alert = noop;
+        unsafeWindow.confirm = () => true;
+    }
+    window.alert = noop;
+    window.confirm = () => true;
+
+    // 🔬 【净化版海鲜弹药库】
     const SEAFOOD_TARGETS = [
-        // ==================== ⚡ 无子类区（选中大类直接提交） ====================
         ["引战", ""],
         ["影响评分公正性", ""],
-
-        // ==================== 🔥 核心压制区 ====================
         ["辱骂攻击", "人身攻击"], ["辱骂攻击", "侮辱谩骂"],
         ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性"],
-
-        // ==================== 🗺️ 常规防御区 ====================
-        ["饭圈乱象", "网络水军"], ["饭圈乱象", "造谣爆料"],
-        ["饭圈乱象", "干扰舆论"],
-
+        ["饭圈乱象", "网络水军"], ["饭圈乱象", "造谣爆料"], ["饭圈乱象", "干扰舆论"],
         ["不实信息", "虚假新闻"], ["不实信息", "社会谣言"]
     ];
 
@@ -33,6 +35,7 @@
 
     let panel, statusText, progressFill, logArea, statusGlow;
     let isSubmitting = false;
+    let isLoopRunning = false; // 🔒 全局单例排他锁：防止多重引擎并发
     let lastHighlightedNameEl = null;
     let currentUrl = window.location.href;
     let mouseX = 0, mouseY = 0;
@@ -51,7 +54,6 @@
         catch(e) { console.error('存储状态失败', e); }
     };
 
-    // 贝塞尔曲线算法
     async function simulateMouseMove(toEl) {
         if (!toEl || !getAutoStatus()) return;
         try {
@@ -75,7 +77,6 @@
         } catch(e) { console.log('微扰'); }
     }
 
-    // ⚡【底层物理事件解耦分发器】
     function dispatchRealClick(element) {
         if (!element) return;
         const opts = { bubbles: true, cancelable: true, view: window };
@@ -85,7 +86,6 @@
         element.dispatchEvent(new MouseEvent('click', opts));
     }
 
-    // 🕵️‍♂️ 【15秒耐力扩容探针】
     async function waitForSkeletonToFade(timeout = 15000) {
         const startTime = Date.now();
         while (Date.now() - startTime < timeout) {
@@ -133,7 +133,7 @@
 
     function showProgressPanel(total) {
         injectStyles();
-        if (panel) { panel.style.display = 'block'; logArea.innerHTML = ''; updateProgress(0, total, '🌊 海鲜号破浪前进！'); return; }
+        if (panel) { panel.style.display = 'block'; updateProgress(0, total, '🌊 海鲜号破浪前进！'); return; }
         panel = document.createElement('div');
         panel.style.cssText = `position:fixed;top:145px;right:20px;width:380px;background:rgba(14,16,20,0.92);backdrop-filter:blur(16px);border:1px solid rgba(214, 40, 40, 0.25);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,0.5);z-index:9999;padding:18px;box-sizing:border-box;color:#f1f5f9;`;
 
@@ -141,7 +141,7 @@
         header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
         const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
         statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.9.0</b>';
+        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.9.3</b>';
         titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
 
         const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
@@ -207,6 +207,7 @@
         localStorage.setItem('db_auto_report_running', 'false');
         localStorage.removeItem('db_auto_report_refreshed');
         isSubmitting = false;
+        isLoopRunning = false; // 解绑排他锁
         if (lastHighlightedNameEl) lastHighlightedNameEl.style.cssText = '';
         const startBtn = document.getElementById('start-report-btn');
         if (startBtn) { startBtn.innerText = '🐟 开启海鲜雷达'; startBtn.style.backgroundColor = 'rgba(214, 40, 40, 0.85)'; }
@@ -215,7 +216,62 @@
         addLog(`<span style="color:#ff4d4d"><b>🚨 海鲜号已强制归航！硬性阻断所有异步链条。</b></span>`);
     }
 
+    async function processPass1Praise(commentItems) {
+        const positiveComments = Array.from(commentItems).filter(item => {
+            return item.querySelector('.rating.allstar40') || item.querySelector('.rating.allstar50') || item.querySelector('[class*="allstar40"]') || item.querySelector('[class*="allstar50"]');
+        });
+
+        if (positiveComments.length === 0) {
+            addLog(`🔍 本页未搜寻到四五星好评，跳过第一阶段...`);
+            await sleep(500);
+            return;
+        }
+
+        addLog(`🌟 发现 ${positiveComments.length} 条高分好评，开始进行[有用]点赞护航...`);
+
+        for (let pIndex = 0; pIndex < positiveComments.length; pIndex++) {
+            if (!getAutoStatus()) return;
+
+            const pComment = positiveComments[pIndex];
+            const rawUserName = pComment.querySelector('.comment-info a')?.innerText || '';
+            const pUserName = rawUserName.trim() !== '' ? rawUserName.trim() : '高分豆友';
+
+            const isVoted = pComment.innerText.includes('已投票') || pComment.querySelector('.voted, [class*="voted"]');
+            if (isVoted) {
+                addLog(`🕊️ [${pUserName}] 的好评已投票过，自动跳过...`);
+                continue;
+            }
+
+            const voteBtn = pComment.querySelector('.vote-btn, .btn-vote, .vote') ||
+                            Array.from(pComment.querySelectorAll('a')).find(el => el.innerText.includes('有用') || el.innerText.includes('赞'));
+
+            if (voteBtn) {
+                pComment.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                await sleep(600);
+                await simulateMouseMove(voteBtn);
+                await sleep(300);
+                if (!getAutoStatus()) return;
+
+                dispatchRealClick(voteBtn);
+                addLog(`<span style="color:#38bdf8">👍 已为 [${pUserName}] 的好评送出[有用]！</span>`);
+
+                const voteCooling = Math.round(1200 + Math.random() * 800);
+                await sleep(voteCooling);
+            }
+        }
+
+        addLog(`✨ 第一阶段赞赏护航完成！准备切入第二阶段火炮打击...`);
+        await sleep(1500);
+    }
+
     async function startAutoReport() {
+        // 🔒【单例锁检查】：如果已经有实例在跑，拒绝再次启动
+        if (isLoopRunning) {
+            console.log('🔒 引擎正在运行中，拒绝并发触发 startAutoReport');
+            return;
+        }
+
+        isLoopRunning = true;
         setAutoStatus('true');
         const startBtn = document.getElementById('start-report-btn');
         if (startBtn) { startBtn.innerText = '🐳 拟真扫描中...'; startBtn.style.backgroundColor = 'rgba(28, 20, 20, 0.95)'; }
@@ -225,54 +281,13 @@
         const pageTransitionDelay = Math.round(4000 + Math.random() * 2000);
         updateProgress(0, 1, `<span style="color:#00e575;">🌊 刚抵达新海域，进行 ${Math.round(pageTransitionDelay/1000)} 秒深潜观察（防漏抓）...</span>`, true);
         await sleep(pageTransitionDelay);
-        if (!getAutoStatus()) { stopAutoReport(); return; }
+        if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
         const commentItems = document.querySelectorAll('.comment-item');
 
-        // ==================== 🌟 第一阶段：赞赏区（Pass 1） ====================
-        const positiveComments = Array.from(commentItems).filter(item => {
-            return item.querySelector('.rating.allstar40') || item.querySelector('.rating.allstar50') || item.querySelector('[class*="allstar40"]') || item.querySelector('[class*="allstar50"]');
-        });
-
-        if (positiveComments.length > 0) {
-            addLog(`🌟 发现 ${positiveComments.length} 条高分好评，准备进行[有用]点赞护航...`);
-            for (let pIndex = 0; pIndex < positiveComments.length; pIndex++) {
-                if (!getAutoStatus()) { stopAutoReport(); return; }
-
-                const pComment = positiveComments[pIndex];
-                const pUserName = pComment.querySelector('.comment-info a')?.innerText || `高分用户`;
-
-                // 检查是否包含“已投票”标识或不可再点状态
-                const isVoted = pComment.innerText.includes('已投票') || pComment.querySelector('.voted, [class*="voted"]');
-                if (isVoted) {
-                    addLog(`🕊️ [${pUserName}] 的好评已投票过，自动跳过...`);
-                    continue;
-                }
-
-                // 查找未投票的“有用”或“赞”按钮
-                const voteBtn = pComment.querySelector('.vote-btn, .btn-vote, .vote') ||
-                                Array.from(pComment.querySelectorAll('a')).find(el => el.innerText.includes('有用') || el.innerText.includes('赞'));
-
-                if (voteBtn) {
-                    pComment.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    await sleep(600);
-                    await simulateMouseMove(voteBtn);
-                    await sleep(300);
-                    if (!getAutoStatus()) { stopAutoReport(); return; }
-
-                    dispatchRealClick(voteBtn);
-                    addLog(`<span style="color:#38bdf8">👍 已为 [${pUserName}] 的好评送出[有用]！</span>`);
-
-                    const voteCooling = Math.round(1000 + Math.random() * 1000);
-                    await sleep(voteCooling);
-                }
-            }
-            addLog(`✨ 第一阶段赞赏护航完成！准备切入第二阶段火炮打击...`);
-            await sleep(1500);
-        } else {
-            addLog(`🔍 本页未搜寻到四五星好评，跳过第一阶段...`);
-            await sleep(500);
-        }
+        // 🛑【Pass 1 严格同步】
+        await processPass1Praise(commentItems);
+        if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
         // ==================== 💥 第二阶段：清理区（Pass 2） ====================
         const targetComments = Array.from(commentItems).filter(item => {
@@ -282,6 +297,7 @@
         if (targetComments.length === 0) {
             addLog(`🔍 当前水域全无低分黑评。5秒后航道跃迁...`);
             await sleep(5000);
+            isLoopRunning = false; // 释放锁
             if (getAutoStatus()) navigateToNextPage();
             return;
         }
@@ -290,7 +306,7 @@
         let successCount = 0;
 
         for (let i = 0; i < targetComments.length; i++) {
-            if (!getAutoStatus()) { stopAutoReport(); return; }
+            if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
             const comment = targetComments[i];
             const userName = comment.querySelector('.comment-info a')?.innerText || `未知用户`;
@@ -302,22 +318,22 @@
             comment.scrollIntoView({ behavior: 'smooth', block: 'center' });
             await sleep(1200 + Math.random() * 800);
 
-            if (!getAutoStatus()) { stopAutoReport(); return; }
+            if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
             let shuffledRoutes = [...SEAFOOD_TARGETS].sort(() => 0.5 - Math.random());
 
             for (let shot = 1; shot <= 7; shot++) {
-                if (!getAutoStatus()) { stopAutoReport(); return; }
+                if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
                 await sleep(1000);
-                if (!getAutoStatus()) { stopAutoReport(); return; }
+                if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
                 const reportSpan = comment.querySelector('.comment-report .report') || comment.querySelector('.report') || Array.from(comment.querySelectorAll('span, a')).find(el => el.innerText.trim() === '投诉' || el.innerText.trim() === '举报');
                 if (!reportSpan) break;
 
                 await simulateMouseMove(reportSpan);
                 await sleep(300);
-                if (!getAutoStatus()) { stopAutoReport(); return; }
+                if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
                 reportSpan.dispatchEvent(new MouseEvent('click', { bubbles: true, view: window }));
 
                 addLog(`📡 [${userName}] 第 ${shot}/7 发：探测弹窗加载...`);
@@ -343,14 +359,14 @@
 
                 if (parentOption) {
                     await simulateMouseMove(parentOption);
-                    if (!getAutoStatus()) { stopAutoReport(); return; }
+                    if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
                     dispatchRealClick(parentOption);
 
                     if (childText && childText.trim() !== "") {
                         addLog(`📂 大分类已点击，等待子选项动画...`);
                         await sleep(1500 + Math.random() * 500);
-                        if (!getAutoStatus()) { stopAutoReport(); return; }
+                        if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
                         let childOption = Array.from(document.querySelectorAll('.report-reason-item-subs-item')).find(el => {
                             const cleanText = el.innerText.replace(/\s+/g, '');
@@ -367,7 +383,7 @@
                         if (childOption) {
                             await simulateMouseMove(childOption);
                             await sleep(400);
-                            if (!getAutoStatus()) { stopAutoReport(); return; }
+                            if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
                             dispatchRealClick(childOption);
 
@@ -389,13 +405,13 @@
 
                     const waitBeforeSubmit = 2000 + Math.random() * 1000;
                     await sleep(waitBeforeSubmit);
-                    if (!getAutoStatus()) { stopAutoReport(); return; }
+                    if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
                     const submitBtn = document.querySelector('.report-layout-footer button') || Array.from(document.querySelectorAll('.drc-button, button')).find(el => el.innerText.trim() === '提交');
                     if (submitBtn) {
                         await simulateMouseMove(submitBtn);
                         await sleep(300);
-                        if (!getAutoStatus()) { stopAutoReport(); return; }
+                        if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
                         if (!isSubmitting) {
                             isSubmitting = true;
                             submitBtn.click();
@@ -413,7 +429,7 @@
                 await sleep(1500);
             }
 
-            if (!getAutoStatus()) { stopAutoReport(); return; }
+            if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
             if (successCount > 0 && successCount % 2 === 0 && i < targetComments.length - 1) {
                 const deepWaitTime = Math.round(20000 + Math.random() * 10000);
@@ -425,12 +441,14 @@
                 await sleep(waitTime);
             }
         }
+
+        isLoopRunning = false; // 释放锁
         if (getAutoStatus()) navigateToNextPage();
     }
 
-    // 🛠️【优化翻页阻断】
     async function navigateToNextPage() {
         if (!getAutoStatus()) return;
+        isLoopRunning = false; // 跃迁前释放排他锁
         const paginator = document.getElementById('paginator');
         if (paginator) {
             const nextBtn = paginator.querySelector('.next') || Array.from(paginator.querySelectorAll('a')).find(el => el.innerText.includes('后页'));
@@ -444,7 +462,6 @@
         }
     }
 
-    // 🛠️【核心导航】：在看最新 ➔ 看过最新 ➔ 在看热门 ➔ 看过热门 四步闭环
     async function handlePaginatorEnd() {
         if (!getAutoStatus()) return;
         const urlParams = new URLSearchParams(window.location.search);
@@ -477,11 +494,11 @@
         setInterval(() => {
             if (window.location.href !== currentUrl) {
                 currentUrl = window.location.href;
-                if (getAutoStatus()) { createFloatButton(); startAutoReport(); }
+                if (getAutoStatus() && !isLoopRunning) { createFloatButton(); startAutoReport(); }
             }
         }, 500);
     }
 
-    window.addEventListener('load', () => { createFloatButton(); startUrlListener(); if (getAutoStatus()) startAutoReport(); });
-    setTimeout(() => { createFloatButton(); if (getAutoStatus() && !panel) startAutoReport(); }, 1500);
+    window.addEventListener('load', () => { createFloatButton(); startUrlListener(); if (getAutoStatus() && !isLoopRunning) startAutoReport(); });
+    setTimeout(() => { createFloatButton(); if (getAutoStatus() && !panel && !isLoopRunning) startAutoReport(); }, 1500);
 })();
