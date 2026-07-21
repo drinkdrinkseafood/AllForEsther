@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.8.2 新航道重构版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.0 双阶段赞赏+七重火炮版）
 // @namespace    http://tampermonkey.net/
-// @version      6.8.2
-// @description  基于 v6.8.1 核心。保持7连发与平稳节奏停顿，重构循环航道为：在看最新 ➔ 看过最新 ➔ 在看热门 ➔ 看过热门 的四步闭环。
+// @version      6.9.0
+// @description  基于 v6.8.2 核心。新增 Pass 1 赞赏区（自动筛选未投票的四五星点赞）；Pass 2 维持经典7连发；航道保持【在看最新➔看过最新➔在看热门➔看过热门】。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -24,7 +24,7 @@
 
         // ==================== 🗺️ 常规防御区 ====================
         ["饭圈乱象", "网络水军"], ["饭圈乱象", "造谣爆料"],
-        ["饭圈乱象", "干扰舆论"], 
+        ["饭圈乱象", "干扰舆论"],
 
         ["不实信息", "虚假新闻"], ["不实信息", "社会谣言"]
     ];
@@ -141,7 +141,7 @@
         header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
         const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
         statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.8.2</b>';
+        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.9.0</b>';
         titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
 
         const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
@@ -228,12 +228,59 @@
         if (!getAutoStatus()) { stopAutoReport(); return; }
 
         const commentItems = document.querySelectorAll('.comment-item');
+
+        // ==================== 🌟 第一阶段：赞赏区（Pass 1） ====================
+        const positiveComments = Array.from(commentItems).filter(item => {
+            return item.querySelector('.rating.allstar40') || item.querySelector('.rating.allstar50') || item.querySelector('[class*="allstar40"]') || item.querySelector('[class*="allstar50"]');
+        });
+
+        if (positiveComments.length > 0) {
+            addLog(`🌟 发现 ${positiveComments.length} 条高分好评，准备进行[有用]点赞护航...`);
+            for (let pIndex = 0; pIndex < positiveComments.length; pIndex++) {
+                if (!getAutoStatus()) { stopAutoReport(); return; }
+
+                const pComment = positiveComments[pIndex];
+                const pUserName = pComment.querySelector('.comment-info a')?.innerText || `高分用户`;
+
+                // 检查是否包含“已投票”标识或不可再点状态
+                const isVoted = pComment.innerText.includes('已投票') || pComment.querySelector('.voted, [class*="voted"]');
+                if (isVoted) {
+                    addLog(`🕊️ [${pUserName}] 的好评已投票过，自动跳过...`);
+                    continue;
+                }
+
+                // 查找未投票的“有用”或“赞”按钮
+                const voteBtn = pComment.querySelector('.vote-btn, .btn-vote, .vote') ||
+                                Array.from(pComment.querySelectorAll('a')).find(el => el.innerText.includes('有用') || el.innerText.includes('赞'));
+
+                if (voteBtn) {
+                    pComment.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    await sleep(600);
+                    await simulateMouseMove(voteBtn);
+                    await sleep(300);
+                    if (!getAutoStatus()) { stopAutoReport(); return; }
+
+                    dispatchRealClick(voteBtn);
+                    addLog(`<span style="color:#38bdf8">👍 已为 [${pUserName}] 的好评送出[有用]！</span>`);
+
+                    const voteCooling = Math.round(1000 + Math.random() * 1000);
+                    await sleep(voteCooling);
+                }
+            }
+            addLog(`✨ 第一阶段赞赏护航完成！准备切入第二阶段火炮打击...`);
+            await sleep(1500);
+        } else {
+            addLog(`🔍 本页未搜寻到四五星好评，跳过第一阶段...`);
+            await sleep(500);
+        }
+
+        // ==================== 💥 第二阶段：清理区（Pass 2） ====================
         const targetComments = Array.from(commentItems).filter(item => {
             return item.querySelector('.rating.allstar10') || item.querySelector('.rating.allstar20') || item.querySelector('[class*="allstar10"]') || item.querySelector('[class*="allstar20"]');
         });
 
         if (targetComments.length === 0) {
-            addLog(`🔍 当前水域全满分。5秒后航道跃迁...`);
+            addLog(`🔍 当前水域全无低分黑评。5秒后航道跃迁...`);
             await sleep(5000);
             if (getAutoStatus()) navigateToNextPage();
             return;
@@ -381,6 +428,7 @@
         if (getAutoStatus()) navigateToNextPage();
     }
 
+    // 🛠️【优化翻页阻断】
     async function navigateToNextPage() {
         if (!getAutoStatus()) return;
         const paginator = document.getElementById('paginator');
@@ -396,7 +444,7 @@
         }
     }
 
-    // 🛠️【核心修改】：重构为 在看最新 ➔ 看过最新 ➔ 在看热门 ➔ 看过热门 的严格四步咬合链
+    // 🛠️【核心导航】：在看最新 ➔ 看过最新 ➔ 在看热门 ➔ 看过热门 四步闭环
     async function handlePaginatorEnd() {
         if (!getAutoStatus()) return;
         const urlParams = new URLSearchParams(window.location.search);
@@ -407,7 +455,6 @@
         let nextStatus = curStatus;
         let nextSort = curSort;
 
-        // 🗺️ 🐉 新航道：在看最新 (N, time) ➔ 看过最新 (P, time) ➔ 在看热门 (N, new_score) ➔ 看过热门 (P, new_score) ➔ 在看最新
         if (curStatus === 'N' && curSort === 'time') {
             nextStatus = 'P'; nextSort = 'time';       // 1. 在看最新 ➔ 看过最新
         } else if (curStatus === 'P' && curSort === 'time') {
@@ -417,7 +464,7 @@
         } else if (curStatus === 'P' && curSort === 'new_score') {
             nextStatus = 'N'; nextSort = 'time';       // 4. 看过热门 ➔ 🔄 咬合回起点：在看最新
         } else {
-            nextStatus = 'N'; nextSort = 'time';       // 兜底重置
+            nextStatus = 'N'; nextSort = 'time';
         }
 
         const newUrl = `${window.location.origin}${window.location.pathname}?sort=${nextSort}&status=${nextStatus}`;
