@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.8.1 节奏平稳版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.8.2 新航道重构版）
 // @namespace    http://tampermonkey.net/
-// @version      6.8.1
-// @description  基于 v6.8.0 核心。增加连发间弹窗彻底关闭、DOM清理与多重节奏停顿，彻底消除7连发时的混乱与连续寻轨失败。
+// @version      6.8.2
+// @description  基于 v6.8.1 核心。保持7连发与平稳节奏停顿，重构循环航道为：在看最新 ➔ 看过最新 ➔ 在看热门 ➔ 看过热门 的四步闭环。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -23,8 +23,8 @@
         ["网络暴力", "歧视偏见"], ["网络暴力", "谩骂攻击"], ["网络暴力", "煽动性"],
 
         // ==================== 🗺️ 常规防御区 ====================
-        ["饭圈乱象", "网络水军"], ["饭圈乱象", "挂人引战"], ["饭圈乱象", "造谣爆料"],
-        ["饭圈乱象", "干扰舆论"],
+        ["饭圈乱象", "网络水军"], ["饭圈乱象", "造谣爆料"],
+        ["饭圈乱象", "干扰舆论"], 
 
         ["不实信息", "虚假新闻"], ["不实信息", "社会谣言"]
     ];
@@ -141,7 +141,7 @@
         header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
         const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
         statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.8.1</b>';
+        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.8.2</b>';
         titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
 
         const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
@@ -172,8 +172,8 @@
         if (progressFill) progressFill.style.width = `${percent}%`;
         if (statusText) {
             const urlParams = new URLSearchParams(window.location.search);
-            const statusMap = { 'P': '看过 🎬', 'N': '想看 💭' };
-            statusText.innerHTML = `<div style="font-size:11px;color:rgba(148,163,184,0.5);margin-bottom:3px;">海区: [${statusMap[urlParams.get('status')]||'想看'} ➔ ${urlParams.get('sort')==='time'?'最新':'热门'}]</div><span style="color:#00e575;font-weight:600">已清理用户: ${current} / ${total}</span> (${percent}%)`;
+            const statusMap = { 'P': '看过 🎬', 'N': '在看 👁' };
+            statusText.innerHTML = `<div style="font-size:11px;color:rgba(148,163,184,0.5);margin-bottom:3px;">海区: [${statusMap[urlParams.get('status')]||'在看'} ➔ ${urlParams.get('sort')==='time'?'最新':'热门'}]</div><span style="color:#00e575;font-weight:600">已清理用户: ${current} / ${total}</span> (${percent}%)`;
         }
         if (statusGlow) statusGlow.innerText = isSleepMode ? '🐳' : '🐙';
         if (statusMsg) addLog(statusMsg);
@@ -250,7 +250,6 @@
             updateProgress(i + 1, targetComments.length, `🦞 锁定非法暗流：<strong>${userName}</strong>`, false);
             highlightUserName(comment);
 
-            // 🎯【清理防卡死】彻底关闭并清理残留旧弹窗
             forceCloseModal();
             await sleep(800);
             comment.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -263,11 +262,9 @@
             for (let shot = 1; shot <= 7; shot++) {
                 if (!getAutoStatus()) { stopAutoReport(); return; }
 
-                // 🛑 每发开火前，先死等 1 秒确保上一发的闭合动画彻底结束
                 await sleep(1000);
                 if (!getAutoStatus()) { stopAutoReport(); return; }
 
-                // 找“投诉”或“举报”按钮
                 const reportSpan = comment.querySelector('.comment-report .report') || comment.querySelector('.report') || Array.from(comment.querySelectorAll('span, a')).find(el => el.innerText.trim() === '投诉' || el.innerText.trim() === '举报');
                 if (!reportSpan) break;
 
@@ -285,7 +282,6 @@
                     continue;
                 }
 
-                // 随机抽取分类
                 const [parentText, childText] = shuffledRoutes[(shot - 1) % shuffledRoutes.length];
                 addLog(`⏱ 第 ${shot}/7 发装填：[${parentText}${childText ? ' - ' + childText : ''}]...`);
 
@@ -358,7 +354,6 @@
                             submitBtn.click();
                             addLog(`<span style="color:#00e575">✔ 第 ${shot}/7 发成功投送！[${parentText}${childText ? '➔' + childText : ''}]</span>`);
                             successCount++;
-                            // 🛑【提交后沉淀停顿】：强制死等 2.5 秒供后台消化
                             await sleep(2500);
                             isSubmitting = false;
                         }
@@ -367,14 +362,12 @@
                     addLog(`<span style="color:red">✘ 一级大类 [${parentText}] 未加载响应</span>`);
                 }
 
-                // 🛑【强行关弹窗停顿】：把旧弹窗干掉并死等 1.5 秒
                 forceCloseModal();
                 await sleep(1500);
             }
 
             if (!getAutoStatus()) { stopAutoReport(); return; }
 
-            // 智能反锁冷却
             if (successCount > 0 && successCount % 2 === 0 && i < targetComments.length - 1) {
                 const deepWaitTime = Math.round(20000 + Math.random() * 10000);
                 updateProgress(i + 1, targetComments.length, `<span style="color:#ffb300;">💤 避险休眠：海鲜号静默深潜 ${Math.round(deepWaitTime/1000)} 秒...</span>`, true);
@@ -388,7 +381,6 @@
         if (getAutoStatus()) navigateToNextPage();
     }
 
-    // 🛠️【优化翻页阻断】
     async function navigateToNextPage() {
         if (!getAutoStatus()) return;
         const paginator = document.getElementById('paginator');
@@ -404,7 +396,7 @@
         }
     }
 
-    // 🛠️【大循环重构】：想看最新 -> 想看热门 -> 看过最新 -> 看过热门 -> 想看最新
+    // 🛠️【核心修改】：重构为 在看最新 ➔ 看过最新 ➔ 在看热门 ➔ 看过热门 的严格四步咬合链
     async function handlePaginatorEnd() {
         if (!getAutoStatus()) return;
         const urlParams = new URLSearchParams(window.location.search);
@@ -415,20 +407,21 @@
         let nextStatus = curStatus;
         let nextSort = curSort;
 
+        // 🗺️ 🐉 新航道：在看最新 (N, time) ➔ 看过最新 (P, time) ➔ 在看热门 (N, new_score) ➔ 看过热门 (P, new_score) ➔ 在看最新
         if (curStatus === 'N' && curSort === 'time') {
-            nextStatus = 'N'; nextSort = 'new_score';
-        } else if (curStatus === 'N' && curSort === 'new_score') {
-            nextStatus = 'P'; nextSort = 'time';
+            nextStatus = 'P'; nextSort = 'time';       // 1. 在看最新 ➔ 看过最新
         } else if (curStatus === 'P' && curSort === 'time') {
-            nextStatus = 'P'; nextSort = 'new_score';
+            nextStatus = 'N'; nextSort = 'new_score';  // 2. 看过最新 ➔ 在看热门
+        } else if (curStatus === 'N' && curSort === 'new_score') {
+            nextStatus = 'P'; nextSort = 'new_score';  // 3. 在看热门 ➔ 看过热门
         } else if (curStatus === 'P' && curSort === 'new_score') {
-            nextStatus = 'N'; nextSort = 'time';
+            nextStatus = 'N'; nextSort = 'time';       // 4. 看过热门 ➔ 🔄 咬合回起点：在看最新
         } else {
-            nextStatus = 'N'; nextSort = 'time';
+            nextStatus = 'N'; nextSort = 'time';       // 兜底重置
         }
 
         const newUrl = `${window.location.origin}${window.location.pathname}?sort=${nextSort}&status=${nextStatus}`;
-        addLog(`🚀 跨海区跳转流转：[从 ${curStatus==='N'?'想看':'看过'}-${curSort==='time'?'最新':'热门'} ➔ 前往 ${nextStatus==='N'?'想看':'看过'}-${nextSort==='time'?'最新':'热门'}]`);
+        addLog(`🚀 跨海区精准跃迁：[从 ${curStatus==='N'?'在看':'看过'}-${curSort==='time'?'最新':'热门'} ➔ 前往 ${nextStatus==='N'?'在看':'看过'}-${nextSort==='time'?'最新':'热门'}]`);
         await sleep(2000);
         window.location.href = newUrl;
     }
