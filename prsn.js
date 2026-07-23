@@ -2,7 +2,7 @@
 // @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.4 纯火炮版）
 // @namespace    http://tampermonkey.net/
 // @version      6.9.4
-// @description  基于 v6.9.3 核心。移除点赞 Pass 1 模块，专注七重火炮清场；保持全局单例排他锁与【在看最新➔看过最新➔在看热门➔看过热门】闭环航道。
+// @description  基于 v6.9.3 核心。移除点赞 Pass 1 模块，其余所有逻辑完全不改动。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -237,7 +237,7 @@
 
         const commentItems = document.querySelectorAll('.comment-item');
 
-        // ==================== 💥 清理区（核心火炮） ====================
+        // ==================== 💥 第二阶段：清理区（Pass 2） ====================
         const targetComments = Array.from(commentItems).filter(item => {
             return item.querySelector('.rating.allstar10') || item.querySelector('.rating.allstar20') || item.querySelector('[class*="allstar10"]') || item.querySelector('[class*="allstar20"]');
         });
