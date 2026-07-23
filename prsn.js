@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.3 单例防并发版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.4 纯火炮版）
 // @namespace    http://tampermonkey.net/
-// @version      6.9.3
-// @description  基于 v6.9.2 核心。增加全局单例排他锁（isLoopRunning），彻底根除多重 startAutoReport 并发导致的日志混乱与虚假跃迁 Bug。
+// @version      6.9.4
+// @description  基于 v6.9.3 核心。移除点赞 Pass 1 模块，专注七重火炮清场；保持全局单例排他锁与【在看最新➔看过最新➔在看热门➔看过热门】闭环航道。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -141,7 +141,7 @@
         header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
         const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
         statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.9.3</b>';
+        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.9.4</b>';
         titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
 
         const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
@@ -216,54 +216,6 @@
         addLog(`<span style="color:#ff4d4d"><b>🚨 海鲜号已强制归航！硬性阻断所有异步链条。</b></span>`);
     }
 
-    async function processPass1Praise(commentItems) {
-        const positiveComments = Array.from(commentItems).filter(item => {
-            return item.querySelector('.rating.allstar40') || item.querySelector('.rating.allstar50') || item.querySelector('[class*="allstar40"]') || item.querySelector('[class*="allstar50"]');
-        });
-
-        if (positiveComments.length === 0) {
-            addLog(`🔍 本页未搜寻到四五星好评，跳过第一阶段...`);
-            await sleep(500);
-            return;
-        }
-
-        addLog(`🌟 发现 ${positiveComments.length} 条高分好评，开始进行[有用]点赞护航...`);
-
-        for (let pIndex = 0; pIndex < positiveComments.length; pIndex++) {
-            if (!getAutoStatus()) return;
-
-            const pComment = positiveComments[pIndex];
-            const rawUserName = pComment.querySelector('.comment-info a')?.innerText || '';
-            const pUserName = rawUserName.trim() !== '' ? rawUserName.trim() : '高分豆友';
-
-            const isVoted = pComment.innerText.includes('已投票') || pComment.querySelector('.voted, [class*="voted"]');
-            if (isVoted) {
-                addLog(`🕊️ [${pUserName}] 的好评已投票过，自动跳过...`);
-                continue;
-            }
-
-            const voteBtn = pComment.querySelector('.vote-btn, .btn-vote, .vote') ||
-                            Array.from(pComment.querySelectorAll('a')).find(el => el.innerText.includes('有用') || el.innerText.includes('赞'));
-
-            if (voteBtn) {
-                pComment.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                await sleep(600);
-                await simulateMouseMove(voteBtn);
-                await sleep(300);
-                if (!getAutoStatus()) return;
-
-                dispatchRealClick(voteBtn);
-                addLog(`<span style="color:#38bdf8">👍 已为 [${pUserName}] 的好评送出[有用]！</span>`);
-
-                const voteCooling = Math.round(1200 + Math.random() * 800);
-                await sleep(voteCooling);
-            }
-        }
-
-        addLog(`✨ 第一阶段赞赏护航完成！准备切入第二阶段火炮打击...`);
-        await sleep(1500);
-    }
-
     async function startAutoReport() {
         // 🔒【单例锁检查】：如果已经有实例在跑，拒绝再次启动
         if (isLoopRunning) {
@@ -285,11 +237,7 @@
 
         const commentItems = document.querySelectorAll('.comment-item');
 
-        // 🛑【Pass 1 严格同步】
-        await processPass1Praise(commentItems);
-        if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
-
-        // ==================== 💥 第二阶段：清理区（Pass 2） ====================
+        // ==================== 💥 清理区（核心火炮） ====================
         const targetComments = Array.from(commentItems).filter(item => {
             return item.querySelector('.rating.allstar10') || item.querySelector('.rating.allstar20') || item.querySelector('[class*="allstar10"]') || item.querySelector('[class*="allstar20"]');
         });
