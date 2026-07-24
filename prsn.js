@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.4 纯火炮版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.6 极速纯最新版）
 // @namespace    http://tampermonkey.net/
-// @version      6.9.4
-// @description  基于 v6.9.3 核心。移除点赞 Pass 1 模块，其余所有逻辑完全不改动。
+// @version      6.9.6
+// @description  基于 v6.9.5 核心。采用方案 A 散热优化（深潜 8-12s / 散热 3-5s），大幅提升清理效率；保持单例排他锁与【在看最新 ↔ 看过最新】两极航道。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @grant        none
@@ -141,7 +141,7 @@
         header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
         const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
         statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.9.4</b>';
+        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.9.6</b>';
         titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
 
         const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
@@ -237,7 +237,7 @@
 
         const commentItems = document.querySelectorAll('.comment-item');
 
-        // ==================== 💥 第二阶段：清理区（Pass 2） ====================
+        // ==================== 💥 清理区（核心火炮） ====================
         const targetComments = Array.from(commentItems).filter(item => {
             return item.querySelector('.rating.allstar10') || item.querySelector('.rating.allstar20') || item.querySelector('[class*="allstar10"]') || item.querySelector('[class*="allstar20"]');
         });
@@ -379,12 +379,13 @@
 
             if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
+            // ⚡【方案 A 优化点】：深潜休眠缩短至 8-12 秒，常规散热缩短至 3-5 秒
             if (successCount > 0 && successCount % 2 === 0 && i < targetComments.length - 1) {
-                const deepWaitTime = Math.round(20000 + Math.random() * 10000);
+                const deepWaitTime = Math.round(8000 + Math.random() * 4000);
                 updateProgress(i + 1, targetComments.length, `<span style="color:#ffb300;">💤 避险休眠：海鲜号静默深潜 ${Math.round(deepWaitTime/1000)} 秒...</span>`, true);
                 await sleep(deepWaitTime);
             } else if (i < targetComments.length - 1) {
-                const waitTime = Math.round(6000 + Math.random() * 3000);
+                const waitTime = Math.round(3000 + Math.random() * 2000);
                 addLog(`⏱ 规避行为规律分析，散热 ${Math.round(waitTime/1000)} 秒...`);
                 await sleep(waitTime);
             }
@@ -415,25 +416,18 @@
         const urlParams = new URLSearchParams(window.location.search);
 
         const curStatus = urlParams.get('status') || 'N';
-        const curSort = urlParams.get('sort') || 'time';
 
         let nextStatus = curStatus;
-        let nextSort = curSort;
+        const nextSort = 'time'; // 🔒 强制锁定最新排序
 
-        if (curStatus === 'N' && curSort === 'time') {
-            nextStatus = 'P'; nextSort = 'time';       // 1. 在看最新 ➔ 看过最新
-        } else if (curStatus === 'P' && curSort === 'time') {
-            nextStatus = 'N'; nextSort = 'new_score';  // 2. 看过最新 ➔ 在看热门
-        } else if (curStatus === 'N' && curSort === 'new_score') {
-            nextStatus = 'P'; nextSort = 'new_score';  // 3. 在看热门 ➔ 看过热门
-        } else if (curStatus === 'P' && curSort === 'new_score') {
-            nextStatus = 'N'; nextSort = 'time';       // 4. 看过热门 ➔ 🔄 咬合回起点：在看最新
+        if (curStatus === 'N') {
+            nextStatus = 'P'; // 在看最新 ➔ 看过最新
         } else {
-            nextStatus = 'N'; nextSort = 'time';
+            nextStatus = 'N'; // 看过最新 ➔ 🔄 咬合回起点：在看最新
         }
 
         const newUrl = `${window.location.origin}${window.location.pathname}?sort=${nextSort}&status=${nextStatus}`;
-        addLog(`🚀 跨海区精准跃迁：[从 ${curStatus==='N'?'在看':'看过'}-${curSort==='time'?'最新':'热门'} ➔ 前往 ${nextStatus==='N'?'在看':'看过'}-${nextSort==='time'?'最新':'热门'}]`);
+        addLog(`🚀 跨海区精准跃迁：[从 ${curStatus==='N'?'在看':'看过'}-最新 ➔ 前往 ${nextStatus==='N'?'在看':'看过'}-最新]`);
         await sleep(2000);
         window.location.href = newUrl;
     }
