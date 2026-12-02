@@ -4,7 +4,7 @@
 // @version      1.7.51
 // @description  无差别全量扫描版（已移除黑白名单过滤限制），自动锁定当前页全部未处理目标执行连击；保留官方分页超链接锚定算法与原版投诉内核。
 // @author       海鲜
-// @match        *://www.douban.com/group/751504/discussion*
+// @match        *://www.douban.com/group/*/discussion*
 // @match        *://www.douban.com/group/topic/*
 // @grant        none
 // @run-at       document-idle
