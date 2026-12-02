@@ -1,5 +1,22 @@
+// ==UserScript==
+// @name         百度自动循环 v9.3
+// @namespace    https://tampermonkey.net/
+// @version      9.3
+// @description  Early Injection + 搜索结果检测 + 6秒停留 + 15秒超时跳过
+// @match        https://www.baidu.com/*
+// @match        https://m.baidu.com/*
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @run-at       document-start
+// ==/UserScript==
+
 (function () {
     'use strict';
+
+    // ========================================
+    // Configuration
+    // ========================================
 
     const KEYWORDS = [
         '虞书欣',
@@ -7,17 +24,55 @@
         '云初'
     ];
 
-    const WAIT_TIME = 5000;
+    // 搜索结果出现后停留6秒
+    const WAIT_TIME = 6000;
+
+    // 最多等待搜索结果15秒
+    const MAX_READY_WAIT = 15000;
+
+    // 与旧版本兼容的状态键
     const STATE_KEY = 'baidu_loop_v8_state';
 
-    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    // 防止同一页面重复初始化
+    if (window.__baiduLoopInitialized) return;
+    window.__baiduLoopInitialized = true;
+
+    // ========================================
+    // Early DOM Bootstrap
+    // ========================================
+
+    function onBodyReady(callback) {
+        if (document.body) {
+            callback();
+            return;
+        }
+
+        const observer = new MutationObserver(() => {
+            if (!document.body) return;
+
+            observer.disconnect();
+            callback();
+        });
+
+        observer.observe(
+            document.documentElement || document,
+            {
+                childList: true,
+                subtree: true
+            }
+        );
+    }
+
+    // ========================================
+    // GM Storage
+    // ========================================
 
     if (
         typeof GM_getValue !== 'function' ||
         typeof GM_setValue !== 'function' ||
         typeof GM_deleteValue !== 'function'
     ) {
-        alert('环境不支持所需的 GM 存储 API');
+        console.error('[Baidu Loop] GM API unavailable');
         return;
     }
 
@@ -37,8 +92,13 @@
         location.href = 'https://www.baidu.com/';
     }
 
+    // ========================================
+    // UI
+    // ========================================
+
     function createPanel() {
         const panel = document.createElement('div');
+
         Object.assign(panel.style, {
             position: 'fixed',
             top: '100px',
@@ -58,6 +118,7 @@
         label.style.marginBottom = '8px';
 
         const button = document.createElement('button');
+
         Object.assign(button.style, {
             background: '#d32f2f',
             color: '#fff',
@@ -75,53 +136,192 @@
         return { label, button };
     }
 
+    // ========================================
+    // Search Readiness Detection
+    // ========================================
+
+    function hasSearchResults() {
+        const selectors = [
+            '#content_left',
+            '#results',
+            '.result',
+            '.c-container',
+            '[data-log]'
+        ];
+
+        return selectors.some(selector => {
+            const elements =
+                document.querySelectorAll(selector);
+
+            return Array.from(elements).some(el => {
+                const rect = el.getBoundingClientRect();
+
+                return (
+                    rect.width > 0 &&
+                    rect.height > 0 &&
+                    (el.innerText || '').trim().length > 20
+                );
+            });
+        });
+    }
+
+    function waitForSearchResults(timeout) {
+        return new Promise(resolve => {
+            let finished = false;
+            let observer = null;
+            let timer = null;
+
+            function finish(ready) {
+                if (finished) return;
+                finished = true;
+
+                observer?.disconnect();
+                clearTimeout(timer);
+
+                resolve(ready);
+            }
+
+            function check() {
+                if (hasSearchResults()) {
+                    finish(true);
+                }
+            }
+
+            observer = new MutationObserver(check);
+
+            observer.observe(
+                document.documentElement || document,
+                {
+                    childList: true,
+                    subtree: true
+                }
+            );
+
+            timer = setTimeout(
+                () => finish(false),
+                timeout
+            );
+
+            check();
+        });
+    }
+
+    // ========================================
+    // Navigation
+    // ========================================
+
     function doSearch(index) {
-        const keyword = KEYWORDS[index % KEYWORDS.length];
+        const keyword =
+            KEYWORDS[index % KEYWORDS.length];
+
         saveState({
             running: true,
-            index: index
+            index
         });
+
         const url = new URL('https://www.baidu.com/s');
         url.searchParams.set('wd', keyword);
+
+        // 当前标签页跳转
         location.replace(url.href);
     }
+
+    // ========================================
+    // Countdown
+    // ========================================
+
+    function runCountdown(label, keyword) {
+        const endTime = Date.now() + WAIT_TIME;
+
+        return new Promise(resolve => {
+            const timer = setInterval(() => {
+                const remaining = Math.max(
+                    0,
+                    Math.ceil(
+                        (endTime - Date.now()) / 1000
+                    )
+                );
+
+                label.textContent =
+                    `${keyword}：${remaining}秒`;
+
+                if (remaining <= 0) {
+                    clearInterval(timer);
+                    resolve();
+                }
+            }, 200);
+
+            label.textContent =
+                `${keyword}：${WAIT_TIME / 1000}秒`;
+        });
+    }
+
+    // ========================================
+    // Main
+    // ========================================
 
     async function main() {
         const state = getState();
         const { label, button } = createPanel();
 
-        // 未启动状态（在百度主页或搜索页）
+        // 尚未启动
         if (!state.running) {
-            label.textContent = '百度自动循环 v8 (自闭环版)';
+            label.textContent = '百度自动循环 v9.3';
             button.textContent = '开始循环';
             button.style.background = '#1976d2';
+
             button.onclick = () => doSearch(0);
             return;
         }
 
-        // 运行中状态
+        // 正在运行
         button.textContent = '停止循环';
         button.onclick = stop;
 
-        const currentKeyword = KEYWORDS[state.index % KEYWORDS.length];
-        let remaining = WAIT_TIME / 1000;
-        label.textContent = `${currentKeyword}：${remaining}秒`;
+        const keyword =
+            KEYWORDS[state.index % KEYWORDS.length];
 
-        const countdown = setInterval(() => {
-            remaining--;
-            label.textContent = `${currentKeyword}：${Math.max(0, remaining)}秒`;
-            if (remaining <= 0) clearInterval(countdown);
-        }, 1000);
+        label.textContent =
+            `${keyword}：等待搜索结果...`;
 
-        await sleep(WAIT_TIME);
+        // 等待搜索结果，最多15秒
+        const ready =
+            await waitForSearchResults(MAX_READY_WAIT);
 
         if (!getState().running) return;
 
-        // 直接进入下一个词，原地在百度跳转
+        // 超时后自动跳过
+        if (!ready) {
+            label.textContent =
+                `${keyword}：加载超时，跳过`;
+
+            doSearch(state.index + 1);
+            return;
+        }
+
+        // 搜索结果出现后开始6秒倒计时
+        label.textContent =
+            `${keyword}：搜索结果已出现`;
+
+        await runCountdown(label, keyword);
+
+        if (!getState().running) return;
+
+        // 进入下一个关键词
         doSearch(state.index + 1);
     }
 
-    main().catch(err => {
-        console.error('[Baidu Loop]', err);
+    // ========================================
+    // Early Bootstrap
+    // ========================================
+
+    onBodyReady(() => {
+        main().catch(err => {
+            console.error(
+                '[Baidu Loop v9.3]',
+                err
+            );
+        });
     });
+
 })();
