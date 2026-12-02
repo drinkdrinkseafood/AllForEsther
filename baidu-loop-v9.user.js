@@ -1,13 +1,11 @@
 // ==UserScript==
-// @name         百度自动循环 v9.5.2
+// @name         百度自动循环 v9.5.3
 // @namespace    https://tampermonkey.net/
-// @version      9.5.2
-// @description  Early Injection + 搜索循环 + 首次送花检查 + 异常状态恢复
+// @version      9.5.3
+// @description  Session Lifecycle Fix + Early Injection + 首次送花检查
 // @match        https://www.baidu.com/*
 // @match        https://m.baidu.com/*
-// @grant        GM_getValue
-// @grant        GM_setValue
-// @grant        GM_deleteValue
+// @grant        none
 // @run-at       document-start
 // ==/UserScript==
 
@@ -31,37 +29,73 @@
     const FLOWER_CLICK_DELAY = 1500;
     const FLOWER_MODAL_WAIT = 5000;
 
-    // 保持与旧版本兼容
-    const STATE_KEY = 'baidu_loop_v8_state';
+    const STATE_KEY = 'baidu_loop_v953_session';
 
-    const HOME = 'https://www.baidu.com/';
+    const HOME = `${location.origin}/`;
 
-    // 防止同一页面重复初始化
-    if (window.__baiduLoopV952) return;
-    window.__baiduLoopV952 = true;
+    if (window.__baiduLoopV953) return;
+    window.__baiduLoopV953 = true;
+
+    let stopped = false;
 
     // ========================================
-    // GM Storage
+    // Session State Management
     // ========================================
 
-    function getState() {
-        return GM_getValue(STATE_KEY, {
+    function defaultState() {
+        return {
             running: false,
             index: 0,
             flowerChecked: false,
             flowerPending: false
-        });
+        };
+    }
+
+    function getState() {
+        try {
+            const raw = sessionStorage.getItem(STATE_KEY);
+
+            return raw
+                ? {
+                    ...defaultState(),
+                    ...JSON.parse(raw)
+                }
+                : defaultState();
+
+        } catch (err) {
+            console.error(
+                '[Session] Read failed:',
+                err
+            );
+
+            return defaultState();
+        }
     }
 
     function saveState(updates) {
-        GM_setValue(STATE_KEY, {
-            ...getState(),
-            ...updates
-        });
+        sessionStorage.setItem(
+            STATE_KEY,
+            JSON.stringify({
+                ...getState(),
+                ...updates
+            })
+        );
+    }
+
+    function clearState() {
+        sessionStorage.removeItem(STATE_KEY);
+    }
+
+    function isRunning() {
+        return !stopped && getState().running;
     }
 
     function start() {
-        GM_setValue(STATE_KEY, {
+        stopped = false;
+
+        clearState();
+
+        saveState({
             running: true,
             index: 0,
             flowerChecked: false,
@@ -72,7 +106,9 @@
     }
 
     function stop() {
-        GM_deleteValue(STATE_KEY);
+        stopped = true;
+
+        clearState();
 
         location.replace(HOME);
     }
@@ -81,8 +117,17 @@
     // Page Context
     // ========================================
 
+    function isBaiduHomePage() {
+        return (
+            location.pathname === '/' ||
+            location.pathname === '/index.html'
+        );
+    }
+
     function getCurrentKeyword() {
-        const params = new URLSearchParams(location.search);
+        const params = new URLSearchParams(
+            location.search
+        );
 
         return (
             params.get('wd') ||
@@ -145,6 +190,8 @@
     function createPanel() {
         const panel = document.createElement('div');
 
+        panel.id = 'baidu-loop-v953-panel';
+
         Object.assign(panel.style, {
             position: 'fixed',
             top: '100px',
@@ -162,9 +209,11 @@
         });
 
         const label = document.createElement('div');
+
         label.style.marginBottom = '8px';
 
-        const continueButton = document.createElement('button');
+        const continueButton =
+            document.createElement('button');
 
         continueButton.textContent =
             '已处理 / 跳过，继续';
@@ -180,7 +229,8 @@
             fontSize: '13px'
         });
 
-        const button = document.createElement('button');
+        const button =
+            document.createElement('button');
 
         Object.assign(button.style, {
             background: '#d32f2f',
@@ -200,10 +250,28 @@
         document.body.appendChild(panel);
 
         return {
+            panel,
             label,
             button,
             continueButton
         };
+    }
+
+    function showIdlePanel(ui) {
+        const {
+            label,
+            button,
+            continueButton
+        } = ui;
+
+        label.textContent =
+            '百度自动循环 v9.5.3';
+
+        continueButton.style.display = 'none';
+
+        button.textContent = '开始循环';
+        button.style.background = '#1976d2';
+        button.onclick = start;
     }
 
     // ========================================
@@ -240,6 +308,11 @@
             }
 
             function inspect() {
+                if (!isRunning()) {
+                    finish(null);
+                    return;
+                }
+
                 try {
                     const result = check();
 
@@ -247,7 +320,10 @@
                         finish(result);
                     }
                 } catch (err) {
-                    console.warn('[Baidu Loop]', err);
+                    console.warn(
+                        '[Baidu Loop]',
+                        err
+                    );
                 }
             }
 
@@ -306,12 +382,14 @@
 
         return elements
             .filter(el => {
-                const text = (el.innerText || '').trim();
+                const text =
+                    (el.innerText || '').trim();
 
                 return /^为\s*Ta\s*送花$/i.test(text);
             })
             .filter(el => {
-                const rect = el.getBoundingClientRect();
+                const rect =
+                    el.getBoundingClientRect();
 
                 return (
                     isVisible(el) &&
@@ -366,7 +444,8 @@
         return candidates.some(el => {
             if (!isVisible(el)) return false;
 
-            const text = (el.innerText || '').trim();
+            const text =
+                (el.innerText || '').trim();
 
             return (
                 text.includes('累计送花') &&
@@ -383,6 +462,8 @@
     // ========================================
 
     function doSearch(index) {
+        if (stopped) return;
+
         saveState({
             running: true,
             index,
@@ -392,11 +473,13 @@
         const keyword =
             KEYWORDS[index % KEYWORDS.length];
 
-        const url = new URL('https://www.baidu.com/s');
+        const url = new URL(
+            '/s',
+            location.origin
+        );
 
         url.searchParams.set('wd', keyword);
 
-        // 同标签页跳转，避免 Safari 弹窗
         location.replace(url.href);
     }
 
@@ -406,11 +489,19 @@
 
     function runCountdown(label, keyword) {
         return new Promise(resolve => {
-            const endTime = Date.now() + WAIT_TIME;
+            const endTime =
+                Date.now() + WAIT_TIME;
 
-            label.textContent = `${keyword}：6秒`;
+            label.textContent =
+                `${keyword}：${WAIT_TIME / 1000}秒`;
 
             const timer = setInterval(() => {
+                if (!isRunning()) {
+                    clearInterval(timer);
+                    resolve();
+                    return;
+                }
+
                 const remaining = Math.max(
                     0,
                     Math.ceil(
@@ -444,12 +535,16 @@
         continueButton.style.display = 'block';
 
         continueButton.onclick = () => {
+            if (!isRunning()) return;
+
+            const state = getState();
+
             saveState({
                 flowerChecked: true,
                 flowerPending: false
             });
 
-            doSearch(1);
+            doSearch(state.index + 1);
         };
     }
 
@@ -460,7 +555,6 @@
     async function handleFlowerCheck(ui) {
         const { label } = ui;
 
-        // 先保存状态，避免页面刷新后重复点击
         saveState({
             flowerChecked: true,
             flowerPending: true
@@ -474,17 +568,17 @@
             FLOWER_WAIT
         );
 
-        if (!getState().running) return;
+        if (!isRunning()) return;
 
         if (!flowerButton) {
             showFlowerConfirmation(
                 ui,
                 '⚠️ 未找到送花入口'
             );
+
             return;
         }
 
-        // 等待动态组件初始化
         label.textContent =
             '🌹 等待送花按钮就绪...';
 
@@ -495,9 +589,8 @@
             )
         );
 
-        if (!getState().running) return;
+        if (!isRunning()) return;
 
-        // 重新查找 DOM，避免使用旧元素
         const latestButton = findFlowerButton();
 
         if (!latestButton) {
@@ -505,6 +598,7 @@
                 ui,
                 '⚠️ 送花按钮已消失，请手动打开'
             );
+
             return;
         }
 
@@ -518,7 +612,7 @@
             FLOWER_MODAL_WAIT
         );
 
-        if (!getState().running) return;
+        if (!isRunning()) return;
 
         if (opened) {
             showFlowerConfirmation(
@@ -538,6 +632,13 @@
     // ========================================
 
     async function main() {
+
+        // FIX 1:
+        // 百度首页始终等待用户主动启动
+        if (isBaiduHomePage()) {
+            clearState();
+        }
+
         const state = getState();
         const ui = createPanel();
 
@@ -546,15 +647,18 @@
             button
         } = ui;
 
-        // 尚未启动
+        // 未启动
         if (!state.running) {
-            label.textContent =
-                '百度自动循环 v9.5.2';
+            showIdlePanel(ui);
+            return;
+        }
 
-            button.textContent = '开始循环';
-            button.style.background = '#1976d2';
-
-            button.onclick = start;
+        // FIX 2:
+        // 页面与运行状态不一致时停止，
+        // 不再强制恢复搜索导航
+        if (!isExpectedSearchPage(state.index)) {
+            clearState();
+            showIdlePanel(ui);
             return;
         }
 
@@ -565,50 +669,26 @@
         const keyword =
             KEYWORDS[state.index % KEYWORDS.length];
 
-        // ====================================
-        // FIX 1: Pending State Recovery
-        // ====================================
-
+        // FIX 3:
+        // 仅在正确的搜索页面恢复送花确认
         if (state.flowerPending) {
 
-            // 只有虞书欣搜索页才能继续等待送花
             if (isYuShuxinSearchPage()) {
                 showFlowerConfirmation(
                     ui,
-                    '🌹 送花检查未完成，请确认或跳过'
+                    '🌹 请完成送花或跳过'
                 );
+
                 return;
             }
 
-            // 已经离开正确页面，自动结束送花检查
             saveState({
                 flowerChecked: true,
                 flowerPending: false
             });
-
-            label.textContent =
-                '🌹 已离开送花页面，恢复循环';
-
-            doSearch(state.index + 1);
-            return;
         }
 
-        // ====================================
-        // FIX 2: Unexpected Page Recovery
-        // ====================================
-
-        if (!isExpectedSearchPage(state.index)) {
-            label.textContent =
-                `页面不匹配，正在恢复：${keyword}`;
-
-            doSearch(state.index);
-            return;
-        }
-
-        // ====================================
-        // Normal Search Flow
-        // ====================================
-
+        // 等待搜索结果
         label.textContent =
             `${keyword}：等待搜索结果`;
 
@@ -617,7 +697,7 @@
             MAX_READY_WAIT
         );
 
-        if (!getState().running) return;
+        if (!isRunning()) return;
 
         if (!ready) {
             label.textContent =
@@ -627,19 +707,20 @@
             return;
         }
 
-        // 每次启动只检查一次送花
+        // 每次启动仅进行一次送花检查
         if (
             state.index === 0 &&
-            !state.flowerChecked
+            !state.flowerChecked &&
+            isYuShuxinSearchPage()
         ) {
             await handleFlowerCheck(ui);
             return;
         }
 
-        // 正常循环
+        // 正常倒计时
         await runCountdown(label, keyword);
 
-        if (!getState().running) return;
+        if (!isRunning()) return;
 
         doSearch(state.index + 1);
     }
@@ -651,7 +732,7 @@
     onBodyReady(() => {
         main().catch(err => {
             console.error(
-                '[Baidu Loop v9.5.2]',
+                '[Baidu Loop v9.5.3]',
                 err
             );
         });
