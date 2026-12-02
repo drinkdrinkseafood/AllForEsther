@@ -424,8 +424,9 @@
 
     function returnToContainer() {
         const lastMotherPort = localStorage.getItem('db_seafood_last_mother_port');
-        const fallbackUrl = "https://www.douban.com/group/751504/discussion";
-        const targetDestination = lastMotherPort || fallbackUrl;
+        const groupLink = document.querySelector('.group-item .title a, .side-reg .title a, a[href*="/group/"][href$="/"]')?.getAttribute('href');
+        const dynamicFallback = groupLink ? `${groupLink.replace(/\/$/, '')}/discussion` : "https://www.douban.com/group/";
+        const targetDestination = lastMotherPort || dynamicFallback;
         window.location.replace(targetDestination);
     }
 
