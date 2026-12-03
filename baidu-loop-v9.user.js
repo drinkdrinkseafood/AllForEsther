@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         百度自动循环 v9.5.3
+// @name         百度自动循环 v9.6.1
 // @namespace    https://tampermonkey.net/
-// @version      9.5.3
-// @description  Session Lifecycle Fix + Early Injection + 首次送花检查
+// @version      9.6.1
+// @description  Session Lifecycle Fix + Early Injection + 自动逐朵送花
 // @match        https://www.baidu.com/*
 // @match        https://m.baidu.com/*
 // @grant        none
@@ -28,6 +28,10 @@
     const FLOWER_WAIT = 12000;
     const FLOWER_CLICK_DELAY = 1500;
     const FLOWER_MODAL_WAIT = 5000;
+
+    // NEW: 逐朵送花配置
+    const FLOWER_SEND_DELAY = 1500;
+    const FLOWER_UPDATE_WAIT = 5000;
 
     const STATE_KEY = 'baidu_loop_v953_session';
 
@@ -265,7 +269,7 @@
         } = ui;
 
         label.textContent =
-            '百度自动循环 v9.5.3';
+            '百度自动循环 v9.6.1';
 
         continueButton.style.display = 'none';
 
@@ -458,6 +462,168 @@
     }
 
     // ========================================
+    // NEW: Single Flower Button Detection
+    // ========================================
+
+    function findSendAgainButton() {
+        const elements = [
+            ...document.querySelectorAll(
+                'button, a, [role="button"], span, div'
+            )
+        ];
+
+        return elements
+            .filter(el => {
+                const text = (el.innerText || '')
+                    .replace(/\s+/g, '')
+                    .trim();
+
+                return /^还可送\d+朵[，,]?点击再送$/
+                    .test(text);
+            })
+            .filter(el => {
+                const rect =
+                    el.getBoundingClientRect();
+
+                return (
+                    isVisible(el) &&
+                    rect.width < 400 &&
+                    rect.height < 120
+                );
+            })
+            .sort((a, b) => {
+                const ra = a.getBoundingClientRect();
+                const rb = b.getBoundingClientRect();
+
+                return (
+                    ra.width * ra.height -
+                    rb.width * rb.height
+                );
+            })[0] || null;
+    }
+
+    function getRemainingFlowers(element) {
+        if (!element) return null;
+
+        const text = (element.innerText || '')
+            .replace(/\s+/g, '');
+
+        const match = text.match(
+            /还可送(\d+)朵/
+        );
+
+        return match
+            ? Number(match[1])
+            : null;
+    }
+
+    function isFlowerButtonDisabled(element) {
+        if (!element) return true;
+
+        let current = element;
+
+        // 同时检查按钮本身及其父元素
+        for (
+            let i = 0;
+            current && i < 4;
+            i++, current = current.parentElement
+        ) {
+            if (
+                current.disabled ||
+                current.hasAttribute('disabled') ||
+                current.getAttribute('aria-disabled') === 'true' ||
+                /disabled/i.test(
+                    current.getAttribute('class') || ''
+                )
+            ) {
+                return true;
+            }
+
+            const style = getComputedStyle(current);
+
+            if (
+                style.pointerEvents === 'none' ||
+                style.cursor === 'not-allowed'
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    function isFlowerSendingFinished() {
+        const candidates = [
+            ...document.querySelectorAll(
+                'button, a, [role="button"], span, div'
+            )
+        ];
+
+        return candidates.some(el => {
+            if (!isVisible(el)) return false;
+
+            const text = (el.innerText || '')
+                .replace(/\s+/g, '');
+
+            return /^(已送完|今日已送完|今日送花已完成|今日花朵已送完|还可送0朵[，,]?点击再送)$/
+                .test(text);
+        });
+    }
+
+    function isFlowerVerificationRequired() {
+        const text =
+            document.body?.innerText || '';
+
+        return (
+            /请完成安全验证|请输入验证码|请拖动滑块|请完成验证/
+                .test(text) ||
+            /captcha|verify/i.test(location.pathname)
+        );
+    }
+
+    // ========================================
+    // NEW: Flower Status Polling
+    // ========================================
+
+    async function waitForFlowerCondition(
+        check,
+        timeout
+    ) {
+        const deadline =
+            Date.now() + timeout;
+
+        while (
+            isRunning() &&
+            Date.now() < deadline
+        ) {
+            if (isFlowerVerificationRequired()) {
+                stop();
+                return null;
+            }
+
+            try {
+                const result = check();
+
+                if (result) {
+                    return result;
+                }
+
+            } catch (err) {
+                console.warn(
+                    '[Flower]',
+                    err
+                );
+            }
+
+            await new Promise(resolve =>
+                setTimeout(resolve, 250)
+            );
+        }
+
+        return null;
+    }
+
+    // ========================================
     // Navigation
     // ========================================
 
@@ -521,10 +687,15 @@
     }
 
     // ========================================
-    // Flower Confirmation
+    // NEW: Finish Flower Workflow
     // ========================================
 
-    function showFlowerConfirmation(ui, message) {
+    async function finishFlowerWorkflow(
+        ui,
+        message
+    ) {
+        if (!isRunning()) return;
+
         const {
             label,
             continueButton
@@ -532,24 +703,152 @@
 
         label.textContent = message;
 
-        continueButton.style.display = 'block';
+        continueButton.style.display = 'none';
 
-        continueButton.onclick = () => {
-            if (!isRunning()) return;
+        saveState({
+            flowerChecked: true,
+            flowerPending: false
+        });
 
-            const state = getState();
+        await new Promise(resolve =>
+            setTimeout(resolve, 1000)
+        );
 
-            saveState({
-                flowerChecked: true,
-                flowerPending: false
-            });
+        if (!isRunning()) return;
 
-            doSearch(state.index + 1);
-        };
+        const state = getState();
+
+        doSearch(state.index + 1);
     }
 
     // ========================================
-    // Flower Workflow
+    // NEW: Send Flowers One by One
+    // ========================================
+
+    async function sendRemainingFlowers(ui) {
+        const { label } = ui;
+
+        let previousRemaining = Infinity;
+
+        while (isRunning()) {
+
+            const status =
+                await waitForFlowerCondition(() => {
+
+                    if (isFlowerSendingFinished()) {
+                        return {
+                            finished: true
+                        };
+                    }
+
+                    const button =
+                        findSendAgainButton();
+
+                    if (!button) return null;
+
+                    const remaining =
+                        getRemainingFlowers(button);
+
+                    if (remaining === 0) {
+                        return {
+                            finished: true
+                        };
+                    }
+
+                    if (
+                        remaining === null ||
+                        remaining >= previousRemaining ||
+                        isFlowerButtonDisabled(button)
+                    ) {
+                        return null;
+                    }
+
+                    return {
+                        finished: false,
+                        button,
+                        remaining
+                    };
+
+                }, FLOWER_UPDATE_WAIT);
+
+            if (!isRunning()) return;
+
+            if (!status) {
+                await finishFlowerWorkflow(
+                    ui,
+                    '🌹 无可用送花按钮，继续循环'
+                );
+
+                return;
+            }
+
+            if (status.finished) {
+                await finishFlowerWorkflow(
+                    ui,
+                    '🌹 送花完成，继续循环'
+                );
+
+                return;
+            }
+
+            label.textContent =
+                `🌹 剩余 ${status.remaining} 朵，正在送花`;
+
+            if (isFlowerVerificationRequired()) {
+                stop();
+                return;
+            }
+
+            // 点击前重新获取按钮
+            const latestButton =
+                findSendAgainButton();
+
+            if (
+                !latestButton ||
+                isFlowerButtonDisabled(latestButton)
+            ) {
+                await finishFlowerWorkflow(
+                    ui,
+                    '🌹 送花按钮不可用，继续循环'
+                );
+
+                return;
+            }
+
+            const latestRemaining =
+                getRemainingFlowers(latestButton);
+
+            if (
+                latestRemaining !== status.remaining ||
+                latestRemaining <= 0
+            ) {
+                await finishFlowerWorkflow(
+                    ui,
+                    '🌹 送花状态已变化，继续循环'
+                );
+
+                return;
+            }
+
+            previousRemaining =
+                latestRemaining;
+
+            clickFlowerButton(latestButton);
+
+            await new Promise(resolve =>
+                setTimeout(
+                    resolve,
+                    FLOWER_SEND_DELAY
+                )
+            );
+
+            // 下一轮必须确认剩余数量减少，
+            // 否则超时退出，不重复提交。
+        }
+    }
+
+    // ========================================
+    // Flower Workflow (UPDATED)
     // ========================================
 
     async function handleFlowerCheck(ui) {
@@ -571,9 +870,9 @@
         if (!isRunning()) return;
 
         if (!flowerButton) {
-            showFlowerConfirmation(
+            await finishFlowerWorkflow(
                 ui,
-                '⚠️ 未找到送花入口'
+                '🌹 未找到送花入口，继续循环'
             );
 
             return;
@@ -593,15 +892,24 @@
 
         const latestButton = findFlowerButton();
 
-        if (!latestButton) {
-            showFlowerConfirmation(
+        if (
+            !latestButton ||
+            isFlowerButtonDisabled(latestButton)
+        ) {
+            await finishFlowerWorkflow(
                 ui,
-                '⚠️ 送花按钮已消失，请手动打开'
+                '🌹 送花入口不可用，继续循环'
             );
 
             return;
         }
 
+        if (isFlowerVerificationRequired()) {
+            stop();
+            return;
+        }
+
+        // 保留原来的送花面板打开方式
         clickFlowerButton(latestButton);
 
         label.textContent =
@@ -614,17 +922,25 @@
 
         if (!isRunning()) return;
 
-        if (opened) {
-            showFlowerConfirmation(
-                ui,
-                '🌹 送花面板已打开，请完成送花'
-            );
-        } else {
-            showFlowerConfirmation(
-                ui,
-                '⚠️ 未检测到送花面板，可手动打开'
-            );
+        if (isFlowerVerificationRequired()) {
+            stop();
+            return;
         }
+
+        if (!opened) {
+            await finishFlowerWorkflow(
+                ui,
+                '🌹 未检测到送花面板，继续循环'
+            );
+
+            return;
+        }
+
+        // NEW: 不再等待人工确认
+        label.textContent =
+            '🌹 送花面板已打开';
+
+        await sendRemainingFlowers(ui);
     }
 
     // ========================================
@@ -669,14 +985,15 @@
         const keyword =
             KEYWORDS[state.index % KEYWORDS.length];
 
-        // FIX 3:
-        // 仅在正确的搜索页面恢复送花确认
+        // UPDATED:
+        // 如果送花过程中页面刷新，
+        // 不重复打开面板，直接结束送花阶段
         if (state.flowerPending) {
 
             if (isYuShuxinSearchPage()) {
-                showFlowerConfirmation(
+                await finishFlowerWorkflow(
                     ui,
-                    '🌹 请完成送花或跳过'
+                    '🌹 送花流程已处理，继续循环'
                 );
 
                 return;
@@ -732,7 +1049,7 @@
     onBodyReady(() => {
         main().catch(err => {
             console.error(
-                '[Baidu Loop v9.5.3]',
+                '[Baidu Loop v9.6.1]',
                 err
             );
         });
