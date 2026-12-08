@@ -5,6 +5,7 @@
 // @description  基于 v6.9.5 核心。采用方案 A 散热优化（深潜 8-12s / 散热 3-5s），大幅提升清理效率；保持单例排他锁与【在看最新 ↔ 看过最新】两极航道。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
+// @match        *://movie.douban.com/subject/37069655/comments*
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
