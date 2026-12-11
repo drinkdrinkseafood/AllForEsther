@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         追剧弹幕小刊 V5.8 (Risograph印刷风 · WebGPU即时改写+点赞+发送)
+// @name         追剧弹幕小刊 V5.9 (Risograph印刷风 · WebGPU即时改写+可调间隔+点赞)
 // @namespace    http://tampermonkey.net/
-// @version      5.8.0
-// @description  Lo-Fi孔版印刷风全中文UI + 本地WebGPU临发即时改写(零过时囤积) + 安全区防误触弹幕点赞 + 自动发送
+// @version      5.9.0
+// @description  Lo-Fi孔版印刷风全中文UI + 本地WebGPU临发即时改写 + 可调发送间隔与随机抖动 + 安全区防误触点赞
 // @match        *://*.iqiyi.com/*
 // @grant        none
 // @run-at       document-idle
@@ -26,7 +26,9 @@
     const ROLLING = {
         capacity: 1,
         ttlMs: 12000,
-        leadTimeMs: 3500
+        leadTimeMs: 3500,
+        defaultIntervalSec: 25,
+        jitterMaxSec: 4
     };
 
     const SELECTOR = '.danmaku-item, .danmu-item, .bullet, .msg, [class*="danmu-item"], [class*="barrage-item"]';
@@ -225,9 +227,12 @@
         .tabs button[aria-selected="true"]{
             background:#1d4ed8;color:#fffdf9;box-shadow:2px 2px 0 #1a1917;
         }
-        button,select{
+        button,select,input[type="number"]{
             border:1.5px solid #1a1917;border-radius:3px;padding:5px 8px;
             font-size:12px;font-weight:700;background:#fffdf9;color:#1a1917;cursor:pointer;
+        }
+        input[type="number"]{
+            cursor:text;padding:2px 4px;width:44px;text-align:center;font-family:monospace;font-size:11.5px;
         }
         button:hover:not(:disabled),select:hover:not(:disabled){background:#f5efe4;}
         button:active:not(:disabled){transform:translate(1px,1px);}
@@ -236,8 +241,8 @@
         button.primary:hover:not(:disabled){background:#f43f5e;}
         button.icon{padding:1px 7px;font-size:14px;line-height:1.2;box-shadow:1.5px 1.5px 0 #1a1917;}
         .coupon{
-            display:flex;justify-content:space-between;align-items:center;gap:8px;
-            border:1.5px dashed #1a1917;background:#ede6d8;padding:6px 9px;
+            display:flex;justify-content:space-between;align-items:center;gap:6px;
+            border:1.5px dashed #1a1917;background:#ede6d8;padding:6px 8px;
             margin-bottom:8px;font-size:11.5px;font-weight:700;
         }
         .notice{
@@ -477,14 +482,15 @@
         }
     }
 
-    // ─── 3. Lo-Fi 印刷风双标签页 UI（实时创作台 + 已发送档案） ───
+    // ─── 3. Lo-Fi 印刷风双标签页 UI（含可调发送间隔 + 随机抖动） ───
+    const savedInterval = Math.max(5, Math.min(300, Number(localStorage.getItem('iqiyi_danmu_interval_sec')) || ROLLING.defaultIntervalSec));
     const shell = q('.shell');
     shell.innerHTML = `
     <header>
         <span class="logo" aria-hidden="true">✦</span>
         <div class="heading">
             <span class="title">追剧弹幕小刊</span>
-            <span class="badge-ver">V5.8 RISO</span>
+            <span class="badge-ver">V5.9 RISO</span>
         </div>
         <button class="icon" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
     </header>
@@ -516,17 +522,19 @@
             </div>
 
             <div class="coupon">
-                <div style="display:flex;align-items:center;gap:9px;">
-                    <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <label style="display:flex;align-items:center;gap:3px;cursor:pointer;">
                         <input type="checkbox" data-area="auto-send-toggle" checked style="accent-color:#ff4d6d;">
-                        10秒自动发
+                        每
                     </label>
-                    <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+                    <input type="number" data-area="send-interval-input" min="5" max="300" step="1" value="${savedInterval}" title="基础发送间隔(秒)，每次额外加0~4秒随机抖动">
+                    <span>s+抖动发</span>
+                    <label style="display:flex;align-items:center;gap:3px;cursor:pointer;margin-left:4px;">
                         <input type="checkbox" data-area="auto-like-toggle" checked style="accent-color:#1d4ed8;">
-                        安全区点赞
+                        点赞
                     </label>
                 </div>
-                <span data-area="countdown" style="color:#ff4d6d;font-weight:800;">等待启动</span>
+                <span data-area="countdown" style="color:#ff4d6d;font-weight:800;white-space:nowrap;">等待启动</span>
             </div>
 
             <div class="notice" data-area="pipeline-status">✎ 点击「启动流水线」：临发前即时抓取最新画面弹幕改写 + 安全区自动点赞。</div>
@@ -550,8 +558,25 @@
     </div>`;
 
     const dot = q('.dot'), statusEl = area('status'), pipeStatus = area('pipeline-status'), countdownEl = area('countdown');
+    const intervalInput = area('send-interval-input');
     let pipelineRunning = false, rewriteTimer = null, sendTimer = null, timer = null, nextSendAt = 0;
     let draftQueue = [], sentHistory = [], attemptedKeys = new Set(), runSeq = 0;
+
+    function getNextIntervalMs() {
+        const baseSec = Math.max(5, Math.min(300, Number(intervalInput?.value) || ROLLING.defaultIntervalSec));
+        const jitterMs = Math.floor(Math.random() * ROLLING.jitterMaxSec * 1000);
+        return baseSec * 1000 + jitterMs;
+    }
+
+    intervalInput.addEventListener('change', () => {
+        const val = Math.max(5, Math.min(300, Math.round(Number(intervalInput.value) || ROLLING.defaultIntervalSec)));
+        intervalInput.value = String(val);
+        try { localStorage.setItem('iqiyi_danmu_interval_sec', String(val)); } catch { }
+        if (pipelineRunning) {
+            nextSendAt = Date.now() + getNextIntervalMs();
+            pipeStatus.textContent = `✎ 发送间隔已更新为 ${val}s (+0~${ROLLING.jitterMaxSec}s 随机抖动)`;
+        }
+    });
 
     function updateCounters() {
         q('[data-m="context"]').textContent = buffer.get().length;
@@ -717,7 +742,7 @@
         if (clickerTimer) clearInterval(clickerTimer);
         clickerTimer = setInterval(runClickerScan, clickConfig.INTERVAL);
 
-        nextSendAt = Date.now() + 4000;
+        nextSendAt = Date.now() + 5000;
         if (sendTimer) clearInterval(sendTimer);
         sendTimer = setInterval(() => {
             if (!pipelineRunning) return;
@@ -728,11 +753,11 @@
                 return;
             }
             const left = Math.max(0, Math.ceil((nextSendAt - Date.now()) / 1000));
-            countdownEl.textContent = draftQueue.length ? `还剩 ${left} 秒` : `临发改写 (${left}s)`;
+            countdownEl.textContent = draftQueue.length ? `还剩 ${left} 秒` : `待改写 (${left}s)`;
             if (Date.now() >= nextSendAt) {
                 if (draftQueue.length) {
                     dispatchDraft(0, false);
-                    nextSendAt = Date.now() + 10000;
+                    nextSendAt = Date.now() + getNextIntervalMs();
                 } else {
                     nextSendAt = Date.now() + 1000;
                 }
