@@ -1472,18 +1472,24 @@
     }
 
     window.addEventListener('unhandledrejection', event => {
-        const reason = event?.reason;
-        if (!reason) return;
-        const msg = reason?.message || String(reason);
-        if (pipeStatus && (pipelineRunning || llmSession.state === 'loading' || llmSession.state === 'error')) {
-            pipeStatus.textContent = '⚠ 未捕获异步错误：' + msg;
-        }
-        showDiagnostic(reason instanceof Error ? reason : new Error(msg), {
-            stage: 'unhandledrejection',
-            modelId: llmSession.provider?.cfg?.modelId,
-            mirrorBase: llmSession.provider?.cfg?.mirrorBase
-        });
+    const reason = event?.reason;
+    if (!reason) return;
+    const msg = reason?.message || String(reason);
+    const stack = reason?.stack ? String(reason.stack) : '';
+
+    if (/127\.0\.0\.1:164\d*/.test(msg) || /127\.0\.0\.1:164\d*/.test(stack) || /qysdk/i.test(stack)) {
+        return;
+    }
+
+    if (pipeStatus && (pipelineRunning || llmSession.state === 'loading' || llmSession.state === 'error')) {
+        pipeStatus.textContent = '⚠ 未捕获异步错误：' + msg;
+    }
+    showDiagnostic(reason instanceof Error ? reason : new Error(msg), {
+        stage: 'unhandledrejection',
+        modelId: llmSession.provider?.cfg?.modelId,
+        mirrorBase: llmSession.provider?.cfg?.mirrorBase
     });
+});
 
     // ─── 剧集进度与切集自动恢复监听 ───
     function bindVideoProgressWatch() {
