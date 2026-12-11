@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         追剧弹幕小刊 V5.15.2 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 讨论状态看板)
+// @name         追剧弹幕小刊 V5.15.3 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 讨论状态看板)
 // @description  Lo-Fi孔版印刷风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与大循环调度 + 剧集进度监控 + 安全区防误触点赞
 // @match        *://*.iqiyi.com/*
 // @grant        none
@@ -53,7 +53,7 @@
         defaultLoopIntervalSec: 90,
         writeQuietWindowMs: 4500,
         maxLikesPerMinute: 60,
-        maxLikesPerEpisode: 800,
+        maxLikesPerEpisode: 2000,
         minFreshSamplesForDiscussion: 2
     };
 
@@ -763,7 +763,7 @@
         <span class="logo" aria-hidden="true">✦</span>
         <div class="heading">
             <span class="title">追剧弹幕小刊</span>
-            <span class="badge-ver">V5.15.2 RISO</span>
+            <span class="badge-ver">V5.15.3 RISO</span>
         </div>
         <button class="icon" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
     </header>
@@ -858,6 +858,7 @@
     let pipelineRunning = false, rewriteTimer = null, sendTimer = null, timer = null, nextSendAt = 0;
     let draftQueue = [], sentHistory = [], attemptedKeys = new Set(), runSeq = 0, bigLoopBusy = false;
     let discussSentCount = 0;
+    let totalSentCount = 0;
 
     function getNextIntervalMs() {
         const baseSec = Math.max(5, Math.min(300, Number(intervalInput?.value) || ROLLING.defaultIntervalSec));
@@ -900,7 +901,7 @@
         q('[data-m="context"]').textContent = buffer.get().length;
         q('[data-m="queue"]').textContent = draftQueue.length;
         q('[data-m="discuss"]').textContent = discussSentCount;
-        q('[data-m="sent"]').textContent = sentHistory.length;
+        q('[data-m="sent"]').textContent = totalSentCount;
         q('[data-m="likes"]').textContent = likeClicks;
         area('queue-label').textContent = `(${draftQueue.length}/${ROLLING.capacity})`;
         area('sent-label').textContent = `(${sentHistory.length} 条)`;
@@ -961,6 +962,7 @@
     }
 
     function recordSentItem({ text, sourceText = '', kind = 'danmu', mode = 'auto' }) {
+        totalSentCount++;
         if (kind === 'discussion') {
             discussSentCount++;
         }
@@ -1451,6 +1453,7 @@
     q('[data-a="clear-sent"]').onclick = () => {
         sentHistory = [];
         discussSentCount = 0;
+        totalSentCount = 0;
         renderSentHistory();
         discussionLoop.refreshStatus();
     };
