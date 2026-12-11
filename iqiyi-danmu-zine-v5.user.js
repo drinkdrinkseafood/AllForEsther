@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name         追剧弹幕小刊 V5.15.3 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 讨论状态看板)
-// @description  Lo-Fi孔版印刷风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与大循环调度 + 剧集进度监控 + 安全区防误触点赞
+// @name         追剧弹幕小刊 V5.15.4 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
+// @description  Lo-Fi孔版印刷风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与大循环调度 + 剧集进度监控 + 安全区防误触点赞 + 面板内嵌错误与堆栈
 // @match        *://*.iqiyi.com/*
 // @grant        none
 // @run-at       document-idle
@@ -248,6 +248,24 @@
         return { cfg };
     }
 
+    function formatErrorDetail(err, extra = {}) {
+        const timeStr = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+        const name = err?.name || 'Error';
+        const message = err?.message || String(err || '未知错误');
+        const cause = err?.cause ? `\nCause: ${typeof err.cause === 'object' ? JSON.stringify(err.cause) : String(err.cause)}` : '';
+        const stack = err?.stack
+            ? String(err.stack).split('\n').slice(0, 8).join('\n')
+            : '(无堆栈信息)';
+        const meta = [
+            `时间: ${timeStr}`,
+            `WebGPU: ${Boolean(navigator.gpu)}`,
+            extra.stage ? `阶段: ${extra.stage}` : '',
+            extra.modelId ? `模型: ${extra.modelId}` : '',
+            extra.mirrorBase !== undefined ? `镜像: ${extra.mirrorBase || '(官方默认)'}` : ''
+        ].filter(Boolean).join(' | ');
+        return `${meta}\n${name}: ${message}${cause}\n堆栈:\n${stack}`;
+    }
+
     class GenerationProvider {
         constructor(factory, onProgress) {
             this.cfg = factory().cfg;
@@ -274,7 +292,10 @@
             return { loadMs: performance.now() - t0 };
         }
         async generate(ctx) {
-            if (!this.engine || this.closed) throw new Error('模型尚未就绪');
+            if (!this.engine || this.closed) {
+                llmSession.state = 'error';
+                throw new Error('模型引擎未就绪或已关闭');
+            }
             const t0 = performance.now();
             const mode = ctx?.mode === 'discussion' ? 'discussion' : 'rewrite';
             const systemPrompt = mode === 'discussion' ? DISCUSSION_SYSTEM_PROMPT : REWRITE_SYSTEM_PROMPT;
@@ -305,6 +326,15 @@
     }
 
     const llmSession = { token: 0, state: 'disabled', provider: null };
+
+    function isLlmEngineReady() {
+        return Boolean(
+            llmSession.state === 'ready' &&
+            llmSession.provider &&
+            !llmSession.provider.closed &&
+            llmSession.provider.engine
+        );
+    }
 
     const DISCUSS_MENTION = '@爱小奇';
 
@@ -447,7 +477,21 @@
         }
         .notice{
             background:rgba(29,78,216,0.08);border:1.5px solid #1d4ed8;color:#1e3a8a;
-            padding:6px 9px;font-size:11.5px;font-weight:600;margin-bottom:9px;line-height:1.4;
+            padding:6px 9px;font-size:11.5px;font-weight:600;margin-bottom:7px;line-height:1.4;
+        }
+        .diag-wrap{
+            border:1.5px solid #991b1b;background:#fef2f2;color:#7f1d1d;
+            border-radius:3px;padding:6px 8px;margin-bottom:9px;
+        }
+        .diag-head{
+            display:flex;align-items:center;justify-content:space-between;gap:6px;
+            font-size:11px;font-weight:800;margin-bottom:4px;
+        }
+        .diag-pre{
+            margin:0;white-space:pre-wrap;word-break:break-all;
+            font-family:monospace;font-size:10px;line-height:1.35;
+            max-height:130px;overflow-y:auto;background:#fffdf9;
+            border:1px solid #fecaca;padding:5px 6px;border-radius:2px;color:#1f2937;
         }
         .label{
             display:flex;justify-content:space-between;align-items:center;
@@ -751,7 +795,7 @@
         }
     }
 
-    // ─── 3. Lo-Fi 印刷风双标签页 UI（保留印刷风 + 镜像源 + 间隔 + 写讨论开关与状态 + 大循环） ───
+    // ─── 3. Lo-Fi 印刷风双标签页 UI（保留印刷风 + 镜像源 + 间隔 + 写讨论开关与状态 + 大循环 + 错误诊断框） ───
     const savedInterval = Math.max(5, Math.min(300, Number(localStorage.getItem('iqiyi_danmu_interval_sec')) || ROLLING.defaultIntervalSec));
     const savedLoopInterval = Math.max(15, Math.min(600, Number(localStorage.getItem('iqiyi_loop_interval_sec')) || ROLLING.defaultLoopIntervalSec));
     const savedMirror = localStorage.getItem('iqiyi_danmu_hf_mirror') || '';
@@ -763,7 +807,7 @@
         <span class="logo" aria-hidden="true">✦</span>
         <div class="heading">
             <span class="title">追剧弹幕小刊</span>
-            <span class="badge-ver">V5.15.3 RISO</span>
+            <span class="badge-ver">V5.15.4 RISO</span>
         </div>
         <button class="icon" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
     </header>
@@ -830,6 +874,17 @@
 
             <div class="notice" data-area="pipeline-status">✎ 点击「启动流水线」：本地 WebGPU 即时改写弹幕 + 周期写讨论 + 大循环与点赞。</div>
 
+            <div class="diag-wrap" data-area="diag-box" hidden>
+                <div class="diag-head">
+                    <span>详情与堆栈诊断</span>
+                    <div style="display:flex;gap:4px;">
+                        <button data-a="copy-diag" style="padding:1px 6px;font-size:10px;">复制</button>
+                        <button data-a="clear-diag" style="padding:1px 6px;font-size:10px;">隐藏</button>
+                    </div>
+                </div>
+                <pre class="diag-pre" data-area="diag-pre"></pre>
+            </div>
+
             <div class="label">
                 <span>当前热备弹幕 <small data-area="queue-label">(0/1)</small></span>
                 <button data-a="clear-queue" style="padding:1px 7px;font-size:11px;">清空</button>
@@ -850,10 +905,23 @@
 
     const dot = q('.dot'), statusEl = area('status'), pipeStatus = area('pipeline-status'), countdownEl = area('countdown');
     const discussStatusEl = area('discuss-status');
+    const diagBox = area('diag-box'), diagPre = area('diag-pre');
     const intervalInput = area('send-interval-input');
     const loopIntervalInput = area('loop-interval-input');
     const mirrorInput = area('hf-mirror-input');
     const discussToggle = area('auto-discuss-toggle');
+
+    function showDiagnostic(err, extra = {}) {
+        if (!diagBox || !diagPre) return;
+        diagPre.textContent = formatErrorDetail(err, extra);
+        diagBox.hidden = false;
+    }
+
+    function clearDiagnostic() {
+        if (!diagBox || !diagPre) return;
+        diagPre.textContent = '';
+        diagBox.hidden = true;
+    }
 
     let pipelineRunning = false, rewriteTimer = null, sendTimer = null, timer = null, nextSendAt = 0;
     let draftQueue = [], sentHistory = [], attemptedKeys = new Set(), runSeq = 0, bigLoopBusy = false;
@@ -1039,7 +1107,7 @@
                 setDiscussLabel(phaseText || '进行中…');
                 return;
             }
-            if (llmSession.state !== 'ready' || !llmSession.provider) {
+            if (!isLlmEngineReady()) {
                 setDiscussLabel('等模型就绪');
                 return;
             }
@@ -1135,6 +1203,11 @@
             } catch (err) {
                 lastOutcome = '异常跳过';
                 onStatus?.('⚠ 写讨论异常跳过：' + String(err?.message || err));
+                showDiagnostic(err, {
+                    stage: 'discussion.runOnce',
+                    modelId: llmSession.provider?.cfg?.modelId,
+                    mirrorBase: llmSession.provider?.cfg?.mirrorBase
+                });
                 return false;
             } finally {
                 bigLoopBusy = false;
@@ -1151,7 +1224,7 @@
             refreshStatus();
             loopTimer = setTimeout(async () => {
                 if (!running) return;
-                if (canRun() && discussToggle?.checked && llmSession.state === 'ready' && llmSession.provider) {
+                if (canRun() && discussToggle?.checked && isLlmEngineReady()) {
                     await runOnce(false);
                 }
                 scheduleNext();
@@ -1212,7 +1285,7 @@
         if (!pipelineRunning) return;
         pruneExpiredDrafts();
 
-        if (episodeEndLock || bigLoopBusy || inWriteQuietWindow() || llmSession.state !== 'ready' || !llmSession.provider) {
+        if (episodeEndLock || bigLoopBusy || inWriteQuietWindow() || !isLlmEngineReady()) {
             rewriteTimer = setTimeout(rewriteLoop, 1000);
             return;
         }
@@ -1258,7 +1331,14 @@
                 }
             }
         } catch (err) {
-            if (pipelineRunning) pipeStatus.textContent = '⚠ 即时改写跳过：' + String(err?.message || err);
+            if (pipelineRunning) {
+                pipeStatus.textContent = '⚠ 即时改写跳过：' + String(err?.message || err);
+                showDiagnostic(err, {
+                    stage: 'rewriteLoop',
+                    modelId: llmSession.provider?.cfg?.modelId,
+                    mirrorBase: llmSession.provider?.cfg?.mirrorBase
+                });
+            }
         }
         if (pipelineRunning) rewriteTimer = setTimeout(rewriteLoop, 500);
     }
@@ -1332,6 +1412,7 @@
 
     async function startAll() {
         if (pipelineRunning) return;
+        clearDiagnostic();
         episodeEndLock = false;
         pipelineRunning = true;
         const size = area('llm-model').value;
@@ -1348,7 +1429,7 @@
         mirrorInput.disabled = true;
         startTimers();
 
-        if (llmSession.state === 'ready' && llmSession.provider && llmSession.provider.cfg?.modelId === cfg.modelId && llmSession.provider.cfg?.mirrorBase === cfg.mirrorBase) {
+        if (isLlmEngineReady() && llmSession.provider.cfg?.modelId === cfg.modelId && llmSession.provider.cfg?.mirrorBase === cfg.mirrorBase) {
             statusEl.textContent = `运行中 · ${size}`;
             pipeStatus.textContent = `✎ 本地模型已就绪，继续执行改写 + 写讨论 + 大循环`;
             discussionLoop.refreshStatus();
@@ -1378,12 +1459,31 @@
             llmSession.state = 'error';
             statusEl.textContent = '模型加载失败';
             pipeStatus.textContent = '⚠ 本地模型加载失败：' + String(err?.message || err);
+            showDiagnostic(err, {
+                stage: 'startAll.init',
+                modelId: cfg.modelId,
+                mirrorBase: cfg.mirrorBase
+            });
             q('[data-a="start-all"]').disabled = false;
             area('llm-model').disabled = false;
             mirrorInput.disabled = false;
             discussionLoop.refreshStatus();
         }
     }
+
+    window.addEventListener('unhandledrejection', event => {
+        const reason = event?.reason;
+        if (!reason) return;
+        const msg = reason?.message || String(reason);
+        if (pipeStatus && (pipelineRunning || llmSession.state === 'loading' || llmSession.state === 'error')) {
+            pipeStatus.textContent = '⚠ 未捕获异步错误：' + msg;
+        }
+        showDiagnostic(reason instanceof Error ? reason : new Error(msg), {
+            stage: 'unhandledrejection',
+            modelId: llmSession.provider?.cfg?.modelId,
+            mirrorBase: llmSession.provider?.cfg?.mirrorBase
+        });
+    });
 
     // ─── 剧集进度与切集自动恢复监听 ───
     function bindVideoProgressWatch() {
@@ -1458,12 +1558,23 @@
         discussionLoop.refreshStatus();
     };
     q('[data-a="run-discuss-now"]').onclick = async () => {
-        if (llmSession.state !== 'ready' || !llmSession.provider) {
-            pipeStatus.textContent = '⚠ 请先点击「启动流水线」加载本地 WebGPU 模型';
+        if (!isLlmEngineReady()) {
+            pipeStatus.textContent = '⚠ 本地 WebGPU 模型尚未就绪，请先启动流水线并等待加载完成';
             return;
         }
         await discussionLoop.runOnce(true);
     };
+    q('[data-a="copy-diag"]').onclick = async () => {
+        const text = diagPre?.textContent || '';
+        if (!text) return;
+        try {
+            await navigator.clipboard.writeText(text);
+            pipeStatus.textContent = '✓ 已复制诊断详情与堆栈';
+        } catch {
+            pipeStatus.textContent = 'ℹ 请长按诊断框文本手动复制';
+        }
+    };
+    q('[data-a="clear-diag"]').onclick = () => clearDiagnostic();
 
     bindVideoProgressWatch();
     renderDraftQueue();
