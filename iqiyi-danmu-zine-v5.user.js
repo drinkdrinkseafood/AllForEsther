@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         追剧弹幕小刊 V5.9 (Risograph印刷风 · WebGPU即时改写+可调间隔+点赞)
+// @name         追剧弹幕小刊 V5.10 (Risograph印刷风 · 可填镜像源+WebGPU即时改写+可调间隔+点赞)
 // @namespace    http://tampermonkey.net/
-// @version      5.9.0
-// @description  Lo-Fi孔版印刷风全中文UI + 本地WebGPU临发即时改写 + 可调发送间隔与随机抖动 + 安全区防误触点赞
+// @version      5.10.0
+// @description  Lo-Fi孔版印刷风全中文UI + 可填HF镜像源 + 本地WebGPU临发即时改写 + 可调发送间隔与随机抖动 + 安全区防误触点赞
 // @match        *://*.iqiyi.com/*
 // @grant        none
 // @run-at       document-idle
@@ -99,7 +99,7 @@
     let boundPlayer = null;
     let activeEpisode = 'ep:' + location.pathname;
 
-    // ─── 本地 WebGPU 模型推理封装 (@mlc-ai/web-llm) ───
+    // ─── 本地 WebGPU 模型推理封装 (@mlc-ai/web-llm) + 可选镜像源 ───
     const MODEL_IDS = {
         '1.5B': 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
         '3B': 'Qwen2.5-3B-Instruct-q4f16_1-MLC',
@@ -111,8 +111,39 @@
         '2. 长度与原句相近（短句保持简短）。3. 语气正向追剧，禁止负面吐槽。4. 句末最多一个中文标点。'
     ].join('\n');
 
-    function generationConfig(size) {
-        return { size, modelId: MODEL_IDS[size] || MODEL_IDS['1.5B'] };
+    function normalizeMirrorBase(raw) {
+        const s = String(raw || '').trim().replace(/\/+$/, '');
+        if (!s) return '';
+        if (/^https?:\/\//i.test(s)) return s;
+        return 'https://' + s;
+    }
+
+    function applyMirrorToUrl(url, mirrorBase) {
+        if (!mirrorBase || !url) return url;
+        return String(url).replace(/^https?:\/\/huggingface\.co(?=\/|$)/i, mirrorBase);
+    }
+
+    function buildAppConfig(webllm, modelId, mirrorBase) {
+        const baseList = webllm?.prebuiltAppConfig?.model_list || [];
+        const modelList = baseList.map(rec => {
+            if (!rec || rec.model_id !== modelId) return rec;
+            return {
+                ...rec,
+                model: applyMirrorToUrl(rec.model, mirrorBase)
+            };
+        });
+        return {
+            ...(webllm?.prebuiltAppConfig || {}),
+            model_list: modelList
+        };
+    }
+
+    function generationConfig(size, mirrorUrl = '') {
+        return {
+            size,
+            modelId: MODEL_IDS[size] || MODEL_IDS['1.5B'],
+            mirrorBase: normalizeMirrorBase(mirrorUrl)
+        };
     }
 
     function createGenerationWorker(cfg) {
@@ -131,13 +162,17 @@
             if (!navigator.gpu) throw new Error('当前浏览器不支持 WebGPU，请使用新版 Chrome/Edge');
             const webllm = await import('https://esm.run/@mlc-ai/web-llm');
             if (this.closed) return {};
-            this.engine = await webllm.CreateMLCEngine(this.cfg.modelId, {
+            const engineOptions = {
                 initProgressCallback: p => {
                     if (!this.closed && this.onProgress) {
                         this.onProgress({ stage: 'loading', progress: p.progress, text: p.text });
                     }
                 }
-            });
+            };
+            if (this.cfg.mirrorBase) {
+                engineOptions.appConfig = buildAppConfig(webllm, this.cfg.modelId, this.cfg.mirrorBase);
+            }
+            this.engine = await webllm.CreateMLCEngine(this.cfg.modelId, engineOptions);
             return { loadMs: performance.now() - t0 };
         }
         async generate(ctx) {
@@ -227,16 +262,19 @@
         .tabs button[aria-selected="true"]{
             background:#1d4ed8;color:#fffdf9;box-shadow:2px 2px 0 #1a1917;
         }
-        button,select,input[type="number"]{
+        button,select,input[type="number"],input[type="text"]{
             border:1.5px solid #1a1917;border-radius:3px;padding:5px 8px;
             font-size:12px;font-weight:700;background:#fffdf9;color:#1a1917;cursor:pointer;
         }
         input[type="number"]{
             cursor:text;padding:2px 4px;width:44px;text-align:center;font-family:monospace;font-size:11.5px;
         }
+        input[type="text"]{
+            cursor:text;padding:4px 7px;width:100%;font-family:monospace;font-size:11px;font-weight:600;
+        }
         button:hover:not(:disabled),select:hover:not(:disabled){background:#f5efe4;}
         button:active:not(:disabled){transform:translate(1px,1px);}
-        button:disabled,select:disabled{opacity:0.45;cursor:not-allowed;}
+        button:disabled,select:disabled,input:disabled{opacity:0.45;cursor:not-allowed;}
         button.primary{background:#ff4d6d;color:#fffdf9;box-shadow:2px 2px 0 #1a1917;}
         button.primary:hover:not(:disabled){background:#f43f5e;}
         button.icon{padding:1px 7px;font-size:14px;line-height:1.2;box-shadow:1.5px 1.5px 0 #1a1917;}
@@ -482,15 +520,16 @@
         }
     }
 
-    // ─── 3. Lo-Fi 印刷风双标签页 UI（含可调发送间隔 + 随机抖动） ───
+    // ─── 3. Lo-Fi 印刷风双标签页 UI（含可填镜像源 + 可调发送间隔 + 随机抖动） ───
     const savedInterval = Math.max(5, Math.min(300, Number(localStorage.getItem('iqiyi_danmu_interval_sec')) || ROLLING.defaultIntervalSec));
+    const savedMirror = localStorage.getItem('iqiyi_danmu_hf_mirror') || '';
     const shell = q('.shell');
     shell.innerHTML = `
     <header>
         <span class="logo" aria-hidden="true">✦</span>
         <div class="heading">
             <span class="title">追剧弹幕小刊</span>
-            <span class="badge-ver">V5.9 RISO</span>
+            <span class="badge-ver">V5.10 RISO</span>
         </div>
         <button class="icon" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
     </header>
@@ -511,7 +550,7 @@
         </div>
 
         <div data-view="live" role="tabpanel">
-            <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+            <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
                 <select data-area="llm-model" style="flex:1;">
                     <option value="1.5B">Qwen2.5-1.5B (1.6G)</option>
                     <option value="3B">Qwen2.5-3B (2.4G)</option>
@@ -519,6 +558,10 @@
                 </select>
                 <button class="primary" data-a="start-all" style="flex:1.15;">▶ 启动流水线</button>
                 <button data-a="stop-all" disabled>停止</button>
+            </div>
+
+            <div style="margin-bottom:8px;">
+                <input type="text" data-area="hf-mirror-input" value="${savedMirror.replace(/"/g, '&quot;')}" placeholder="HF 镜像地址（留空走官方，如 https://hf-mirror.com）">
             </div>
 
             <div class="coupon">
@@ -559,6 +602,7 @@
 
     const dot = q('.dot'), statusEl = area('status'), pipeStatus = area('pipeline-status'), countdownEl = area('countdown');
     const intervalInput = area('send-interval-input');
+    const mirrorInput = area('hf-mirror-input');
     let pipelineRunning = false, rewriteTimer = null, sendTimer = null, timer = null, nextSendAt = 0;
     let draftQueue = [], sentHistory = [], attemptedKeys = new Set(), runSeq = 0;
 
@@ -576,6 +620,12 @@
             nextSendAt = Date.now() + getNextIntervalMs();
             pipeStatus.textContent = `✎ 发送间隔已更新为 ${val}s (+0~${ROLLING.jitterMaxSec}s 随机抖动)`;
         }
+    });
+
+    mirrorInput.addEventListener('change', () => {
+        const normalized = normalizeMirrorBase(mirrorInput.value);
+        mirrorInput.value = normalized;
+        try { localStorage.setItem('iqiyi_danmu_hf_mirror', normalized); } catch { }
     });
 
     function updateCounters() {
@@ -783,6 +833,7 @@
         q('[data-a="start-all"]').disabled = false;
         q('[data-a="stop-all"]').disabled = true;
         area('llm-model').disabled = false;
+        mirrorInput.disabled = false;
         pipeStatus.textContent = '✎ 流水线、点赞器与本地模型已全部停止。';
     }
 
@@ -790,13 +841,18 @@
         if (pipelineRunning) return;
         pipelineRunning = true;
         const size = area('llm-model').value;
-        const cfg = generationConfig(size);
+        const mirrorVal = normalizeMirrorBase(mirrorInput.value);
+        mirrorInput.value = mirrorVal;
+        try { localStorage.setItem('iqiyi_danmu_hf_mirror', mirrorVal); } catch { }
+
+        const cfg = generationConfig(size, mirrorVal);
         const token = ++llmSession.token;
         dot.classList.add('active');
         statusEl.textContent = '加载模型中…';
         q('[data-a="start-all"]').disabled = true;
         q('[data-a="stop-all"]').disabled = false;
         area('llm-model').disabled = true;
+        mirrorInput.disabled = true;
         startTimers();
         try {
             const provider = new GenerationProvider(() => createGenerationWorker(cfg), p => {
@@ -820,6 +876,7 @@
             pipeStatus.textContent = '⚠ 加载失败：' + String(err?.message || err);
             q('[data-a="start-all"]').disabled = false;
             area('llm-model').disabled = false;
+            mirrorInput.disabled = false;
         }
     }
 
