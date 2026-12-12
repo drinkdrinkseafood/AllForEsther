@@ -198,11 +198,10 @@
 
     // ─── 本地 WebGPU 模型推理封装 (@mlc-ai/web-llm) + 可选镜像源 + 单句/讨论双 Prompt ───
     const MODEL_IDS = {
-        '0.6B': 'Qwen3-0.6B-q4f16_1-MLC',
-        '1.5B': 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
-        '3B': 'Qwen2.5-3B-Instruct-q4f16_1-MLC',
-        '7B': 'Qwen2.5-7B-Instruct-q4f16_1-MLC'
-    };
+    '1.5B': 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+    '3B': 'Qwen2.5-3B-Instruct-q4f16_1-MLC',
+    '7B': 'Qwen2.5-7B-Instruct-q4f16_1-MLC'
+};
 
     const PROFANITY_REGEX = /(?:我操|卧槽|沃日|尼玛|你妈|妈的|傻逼|煞笔|sb|nmsl|草泥马|操你)/i;
 
@@ -273,13 +272,14 @@
         };
     }
 
-    function generationConfig(size, mirrorUrl = '') {
-        return {
-            size,
-            modelId: MODEL_IDS[size] || MODEL_IDS['1.5B'],
-            mirrorBase: normalizeMirrorBase(mirrorUrl)
-        };
-    }
+    function generationConfig(size = '1.5B', mirrorUrl = '') {
+    const resolvedSize = MODEL_IDS[size] ? size : '1.5B';
+    return {
+        size: resolvedSize,
+        modelId: MODEL_IDS[resolvedSize],
+        mirrorBase: normalizeMirrorBase(mirrorUrl)
+    };
+}
 
     function createGenerationWorker(cfg) {
         return { cfg };
@@ -894,8 +894,7 @@
         <div data-view="live" role="tabpanel">
             <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
                 <select data-area="llm-model" style="flex:1;">
-                    <option value="0.6B">Qwen3-0.6B (约1.4G·低显存)</option>
-                    <option value="1.5B">Qwen2.5-1.5B (1.6G)</option>
+                    <option value="1.5B" selected>Qwen2.5-1.5B (1.6G)</option>
                     <option value="3B">Qwen2.5-3B (2.4G)</option>
                     <option value="7B">Qwen2.5-7B (5.0G)</option>
                 </select>
