@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.6 极速纯最新版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.6 Risograph 精简版）
 // @namespace    http://tampermonkey.net/
 // @version      6.9.6
-// @description  基于 v6.9.5 核心。采用方案 A 散热优化（深潜 8-12s / 散热 3-5s），大幅提升清理效率；保持单例排他锁与【在看最新 ↔ 看过最新】两极航道。
+// @description  Risograph孔版印刷风精简UI；起手先切至【看过-最新】，保持单例排他锁与【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @match        *://movie.douban.com/subject/37069655/comments*
@@ -34,9 +34,9 @@
 
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-    let panel, statusText, progressFill, logArea, statusGlow;
+    let uiRoot, panel, dotEl, statusText, noticeEl, logArea;
     let isSubmitting = false;
-    let isLoopRunning = false; // 🔒 全局单例排他锁：防止多重引擎并发
+    let isLoopRunning = false;
     let lastHighlightedNameEl = null;
     let currentUrl = window.location.href;
     let mouseX = 0, mouseY = 0;
@@ -48,12 +48,28 @@
 
     const getAutoStatus = () => {
         try { return localStorage.getItem('db_auto_report_running') === 'true'; }
-        catch(e) { return false; }
+        catch (e) { return false; }
     };
     const setAutoStatus = (val) => {
-        try { localStorage.setItem('db_auto_report_running', val); }
-        catch(e) { console.error('存储状态失败', e); }
+        try { localStorage.setItem('db_auto_report_running', String(val)); }
+        catch (e) { console.error('存储状态失败', e); }
     };
+
+    const hasBootstrapped = () => {
+        try { return sessionStorage.getItem('db_seafood_bootstrapped') === 'true'; }
+        catch (e) { return false; }
+    };
+    const setBootstrapped = (val) => {
+        try { sessionStorage.setItem('db_seafood_bootstrapped', val ? 'true' : 'false'); }
+        catch (e) { console.error('存储起手标记失败', e); }
+    };
+
+    function getZoneLabel() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const statusLabel = urlParams.get('status') === 'P' ? '看过' : '在看';
+        const sortLabel = urlParams.get('sort') === 'time' ? '最新' : '热门';
+        return `${statusLabel}·${sortLabel}`;
+    }
 
     async function simulateMouseMove(toEl) {
         if (!toEl || !getAutoStatus()) return;
@@ -75,7 +91,7 @@
                 document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, view: window, clientX: currX, clientY: currY }));
                 if (i % 4 === 0) await sleep(10);
             }
-        } catch(e) { console.log('微扰'); }
+        } catch (e) { console.log('微扰'); }
     }
 
     function dispatchRealClick(element) {
@@ -103,89 +119,189 @@
         return false;
     }
 
-    const injectStyles = () => {
-        if (document.getElementById('seafood-styles')) return;
-        const style = document.createElement('style');
-        style.id = 'seafood-styles';
-        style.textContent = `
-            @keyframes seafood-float {
-                0% { transform: translateY(0px); filter: drop-shadow(0 0 1px rgba(214, 40, 40, 0.4)); }
-                50% { transform: translateY(-3px); filter: drop-shadow(0 0 8px rgba(214, 40, 40, 0.8)); }
-                100% { transform: translateY(0px); filter: drop-shadow(0 0 1px rgba(214, 40, 40, 0.4)); }
-            }
-            #start-report-btn { backdrop-filter: blur(8px); box-shadow: 0 4px 15px rgba(214, 40, 40, 0.2); border: 1px solid rgba(214, 40, 40, 0.3) !important; }
-            #fancy-log-area::-webkit-scrollbar { width: 5px; }
-            #fancy-log-area::-webkit-scrollbar-thumb { background: rgba(214, 40, 40, 0.25); border-radius: 10px; }
-        `;
-        document.head.appendChild(style);
-    };
-
-    function createFloatButton() {
-        injectStyles();
-        if (document.getElementById('start-report-btn')) return;
-        const btn = document.createElement('button');
-        btn.id = 'start-report-btn';
-        btn.innerText = getAutoStatus() ? '🐳 海鲜号深海下网中...' : '🐟 开启海鲜雷达';
-        btn.style.cssText = `position:fixed;top:80px;right:20px;z-index:9999;padding:12px 20px;color:#fff;border:none;border-radius:30px;cursor:pointer;font-weight:600;transition:all 0.3s;`;
-        btn.style.backgroundColor = getAutoStatus() ? 'rgba(28, 20, 20, 0.95)' : 'rgba(214, 40, 40, 0.85)';
-        btn.addEventListener('click', () => getAutoStatus() ? stopAutoReport() : startAutoReport());
-        document.body.appendChild(btn);
-    }
-
-    function showProgressPanel(total) {
-        injectStyles();
-        if (panel) { panel.style.display = 'block'; updateProgress(0, total, '🌊 海鲜号破浪前进！'); return; }
-        panel = document.createElement('div');
-        panel.style.cssText = `position:fixed;top:145px;right:20px;width:380px;background:rgba(14,16,20,0.92);backdrop-filter:blur(16px);border:1px solid rgba(214, 40, 40, 0.25);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,0.5);z-index:9999;padding:18px;box-sizing:border-box;color:#f1f5f9;`;
-
-        const header = document.createElement('div');
-        header.style.cssText = `margin-bottom:15px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;`;
-        const titleWrapper = document.createElement('div'); titleWrapper.style.cssText = `display:flex;align-items:center;gap:8px;`;
-        statusGlow = document.createElement('span'); statusGlow.innerText = '🐙'; statusGlow.style.cssText = `font-size:15px;display:inline-block;animation:seafood-float 1.5s infinite ease-in-out;`;
-        const titleSpan = document.createElement('span'); titleSpan.innerHTML = '<b>海鲜号短评版 v6.9.6</b>';
-        titleWrapper.appendChild(statusGlow); titleWrapper.appendChild(titleSpan); header.appendChild(titleWrapper);
-
-        const btnGroup = document.createElement('div'); btnGroup.style.display = 'flex'; btnGroup.style.gap = '8px';
-        const toggleBtn = document.createElement('button'); toggleBtn.innerText = '🐚'; toggleBtn.style.cssText = `background:rgba(214,40,40,0.1);color:#ff5c5c;border:none;width:26px;height:26px;border-radius:50%;cursor:pointer;`;
-        const stopBtn = document.createElement('button'); stopBtn.innerText = '下 航'; stopBtn.style.cssText = `background:rgba(214,40,40,0.85);color:#fff;border:none;padding:4px 12px;border-radius:20px;cursor:pointer;`;
-        stopBtn.onclick = stopAutoReport;
-        btnGroup.appendChild(toggleBtn); btnGroup.appendChild(stopBtn); header.appendChild(btnGroup); panel.appendChild(header);
-
-        const bodyContainer = document.createElement('div');
-        statusText = document.createElement('div'); statusText.style.cssText = `margin-bottom:10px;font-size:12.5px;color:#94a3b8;`; statusText.innerText = '正在调谐罗盘...'; bodyContainer.appendChild(statusText);
-
-        const progressTrack = document.createElement('div'); progressTrack.style.cssText = `width:100%;height:5px;background:rgba(255,255,255,0.03);border-radius:10px;overflow:hidden;margin-bottom:15px;`;
-        progressFill = document.createElement('div'); progressFill.style.cssText = `width:0%;height:100%;background:linear-gradient(90deg, #5c0606 0%, #d90429 100%);transition:width 0.4s;border-radius:10px;`;
-        progressTrack.appendChild(progressFill); bodyContainer.appendChild(progressTrack);
-
-        logArea = document.createElement('div'); logArea.id = 'fancy-log-area'; logArea.style.cssText = `width:100%;height:230px;background:rgba(7,9,12,0.7);border:1px solid rgba(214, 40, 40, 0.06);border-radius:8px;padding:12px;box-sizing:border-box;overflow-y:auto;font-family:monospace;font-size:11px;color:#e2e8f0;line-height:1.5;`;
-        bodyContainer.appendChild(logArea); panel.appendChild(bodyContainer);
-        document.body.appendChild(panel);
-
-        toggleBtn.onclick = () => {
-            if (bodyContainer.style.display === 'none') { bodyContainer.style.display = 'block'; toggleBtn.innerText = '🐚'; panel.style.width = '380px'; }
-            else { bodyContainer.style.display = 'none'; toggleBtn.innerText = '🐟'; panel.style.width = '200px'; }
-        };
-    }
-
-    function updateProgress(current, total, statusMsg, isSleepMode = false) {
-        const percent = Math.round((current / total) * 100);
-        if (progressFill) progressFill.style.width = `${percent}%`;
-        if (statusText) {
-            const urlParams = new URLSearchParams(window.location.search);
-            const statusMap = { 'P': '看过 🎬', 'N': '在看 👁' };
-            statusText.innerHTML = `<div style="font-size:11px;color:rgba(148,163,184,0.5);margin-bottom:3px;">海区: [${statusMap[urlParams.get('status')]||'在看'} ➔ ${urlParams.get('sort')==='time'?'最新':'热门'}]</div><span style="color:#00e575;font-weight:600">已清理用户: ${current} / ${total}</span> (${percent}%)`;
+    function syncButtonAndStatus() {
+        if (!uiRoot) return;
+        const running = getAutoStatus() && isLoopRunning;
+        const startBtn = uiRoot.querySelector('[data-a="start"]');
+        const stopBtn = uiRoot.querySelector('[data-a="stop"]');
+        if (startBtn) {
+            startBtn.disabled = running;
+            startBtn.textContent = running ? '▶ 运行中' : '▶ 开启海鲜雷达';
         }
-        if (statusGlow) statusGlow.innerText = isSleepMode ? '🐳' : '🐙';
-        if (statusMsg) addLog(statusMsg);
+        if (stopBtn) {
+            stopBtn.disabled = !getAutoStatus();
+        }
+        if (dotEl) {
+            dotEl.classList.toggle('active', running);
+        }
+        if (statusText) {
+            statusText.textContent = running ? `运行中 · ${getZoneLabel()}` : '待机中';
+        }
+    }
+
+    function mountRisoPanel() {
+        if (document.getElementById('seafood-riso-host')) return;
+        const host = document.createElement('div');
+        host.id = 'seafood-riso-host';
+        host.style.cssText = 'position:fixed;top:80px;right:20px;z-index:2147483647;';
+        document.body.appendChild(host);
+
+        uiRoot = host.attachShadow({ mode: 'open' });
+        uiRoot.innerHTML = `
+        <style>
+            * { box-sizing: border-box; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+            .panel {
+                position: fixed; top: 80px; right: 20px; width: 348px;
+                background-color: #f4efe6;
+                background-image: radial-gradient(rgba(26, 25, 23, 0.075) 1px, transparent 0);
+                background-size: 10px 10px;
+                color: #1a1917;
+                border: 2px solid #1a1917;
+                border-radius: 4px;
+                box-shadow: 5px 5px 0px #1a1917;
+                overflow: hidden;
+                font-size: 12.5px;
+            }
+            header {
+                display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+                background: #ff4d6d;
+                color: #fffdf9;
+                border-bottom: 2px solid #1a1917;
+                cursor: move; user-select: none;
+            }
+            .logo { font-size: 14px; text-shadow: 1.5px 1.5px 0 #1a1917; }
+            .heading { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+            .title { font-weight: 900; font-size: 13px; letter-spacing: 0.02em; text-shadow: 1.5px 1.5px 0 #1a1917; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .badge-ver { background: #1a1917; color: #f4efe6; font-size: 10px; padding: 1px 5px; border-radius: 2px; font-family: monospace; font-weight: 700; flex: none; }
+            button {
+                border: 1.5px solid #1a1917; border-radius: 3px; padding: 5px 10px;
+                font-size: 12px; font-weight: 800; background: #fffdf9; color: #1a1917; cursor: pointer;
+            }
+            button:hover:not(:disabled) { background: #f5efe4; }
+            button:active:not(:disabled) { transform: translate(1px, 1px); }
+            button:disabled { opacity: 0.45; cursor: not-allowed; }
+            button.primary { background: #ff4d6d; color: #fffdf9; box-shadow: 2px 2px 0 #1a1917; }
+            button.primary:hover:not(:disabled) { background: #f43f5e; }
+            button.icon { padding: 1px 7px; font-size: 14px; line-height: 1.2; box-shadow: 1.5px 1.5px 0 #1a1917; }
+            .body { padding: 10px 12px 12px; }
+            .status-strip {
+                display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                background: #fffdf9; border: 1.5px solid #1a1917; padding: 6px 9px;
+                box-shadow: 2px 2px 0 #1a1917; margin-bottom: 9px; font-size: 11.5px;
+            }
+            .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #a8a29e; border: 1.5px solid #1a1917; flex: none; margin-right: 6px; }
+            .dot.active { background: #16a34a; }
+            .counter { font-family: monospace; font-weight: 800; font-size: 11px; color: #1d4ed8; flex: none; }
+            .actions { display: flex; gap: 8px; margin-bottom: 9px; }
+            .actions .primary { flex: 1; }
+            .notice {
+                background: rgba(29, 78, 216, 0.08); border: 1.5px solid #1d4ed8; color: #1e3a8a;
+                padding: 6px 9px; font-size: 11.5px; font-weight: 600; margin-bottom: 9px; line-height: 1.4;
+                border-radius: 2px;
+            }
+            .log-wrap {
+                background: #fffdf9; border: 1.5px solid #1a1917; box-shadow: 2px 2px 0 #1d4ed8;
+                padding: 7px 8px; height: 176px; overflow-y: auto;
+                font-family: monospace; font-size: 11px; line-height: 1.45; color: #1a1917;
+            }
+            .log-line { margin-bottom: 3px; word-break: break-all; }
+            .log-time { color: #1d4ed8; font-weight: 700; margin-right: 4px; }
+        </style>
+        <div class="panel">
+            <header>
+                <span class="logo" aria-hidden="true">✦</span>
+                <div class="heading">
+                    <span class="title">海鲜号低分清理</span>
+                    <span class="badge-ver">v6.9.6</span>
+                </div>
+                <button class="icon" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
+            </header>
+            <div class="body" data-area="body">
+                <div class="status-strip">
+                    <div style="display:flex;align-items:center;min-width:0;">
+                        <span class="dot" data-area="dot"></span>
+                        <b data-area="status" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">待机中</b>
+                    </div>
+                    <div class="counter" data-area="counter">已清理 0 / 0</div>
+                </div>
+                <div class="actions">
+                    <button class="primary" data-a="start">▶ 开启海鲜雷达</button>
+                    <button data-a="stop" disabled>暂 停</button>
+                </div>
+                <div class="notice" data-area="notice">起手先切【看过-最新】，按 看过最新 → 在看最新 → 看过热门 → 在看热门 循环。</div>
+                <div class="log-wrap" data-area="log"></div>
+            </div>
+        </div>`;
+
+        panel = uiRoot.querySelector('.panel');
+        dotEl = uiRoot.querySelector('[data-area="dot"]');
+        statusText = uiRoot.querySelector('[data-area="status"]');
+        noticeEl = uiRoot.querySelector('[data-area="notice"]');
+        logArea = uiRoot.querySelector('[data-area="log"]');
+
+        const minBtn = uiRoot.querySelector('[data-a="min"]');
+        const bodyEl = uiRoot.querySelector('[data-area="body"]');
+        minBtn.onclick = () => {
+            const collapsed = !bodyEl.hidden;
+            bodyEl.hidden = collapsed;
+            minBtn.textContent = collapsed ? '+' : '−';
+            minBtn.setAttribute('aria-expanded', String(!collapsed));
+        };
+
+        const headerEl = uiRoot.querySelector('header');
+        let drag = null;
+        headerEl.addEventListener('pointerdown', e => {
+            if (e.target.closest('button')) return;
+            const r = panel.getBoundingClientRect();
+            drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+            headerEl.setPointerCapture(e.pointerId);
+        });
+        headerEl.addEventListener('pointermove', e => {
+            if (!drag) return;
+            const x = Math.max(6, Math.min(window.innerWidth - panel.offsetWidth - 6, e.clientX - drag.dx));
+            const y = Math.max(6, Math.min(window.innerHeight - panel.offsetHeight - 6, e.clientY - drag.dy));
+            panel.style.left = x + 'px';
+            panel.style.top = y + 'px';
+            panel.style.right = 'auto';
+            panel.style.bottom = 'auto';
+        });
+        headerEl.addEventListener('pointerup', () => { drag = null; });
+
+        uiRoot.querySelector('[data-a="start"]').onclick = () => startAutoReport();
+        uiRoot.querySelector('[data-a="stop"]').onclick = () => stopAutoReport();
+
+        syncButtonAndStatus();
     }
 
     function addLog(msg) {
         if (!logArea) return;
-        const time = new Date().toLocaleTimeString();
-        const logItem = document.createElement('div'); logItem.style.marginBottom = '4px';
-        logItem.innerHTML = `<span style="color:rgba(0, 229, 255, 0.25)">[${time}]</span> ${msg}`;
-        logArea.appendChild(logItem); logArea.scrollTop = logArea.scrollHeight;
+        const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+        const row = document.createElement('div');
+        row.className = 'log-line';
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'log-time';
+        timeSpan.textContent = `[${time}]`;
+        const textSpan = document.createElement('span');
+        textSpan.innerHTML = msg;
+        row.append(timeSpan, textSpan);
+        logArea.appendChild(row);
+        if (logArea.children.length > 120) logArea.firstChild.remove();
+        logArea.scrollTop = logArea.scrollHeight;
+    }
+
+    function updateProgress(current, total, statusMsg) {
+        mountRisoPanel();
+        if (uiRoot) {
+            const counterEl = uiRoot.querySelector('[data-area="counter"]');
+            if (counterEl) counterEl.textContent = `已清理 ${current} / ${total}`;
+        }
+        if (noticeEl && statusMsg) {
+            noticeEl.innerHTML = statusMsg;
+        }
+        if (statusMsg) {
+            addLog(statusMsg);
+        }
+        syncButtonAndStatus();
     }
 
     function forceCloseModal() {
@@ -205,20 +321,19 @@
 
     function stopAutoReport() {
         setAutoStatus('false');
+        setBootstrapped(false);
         localStorage.setItem('db_auto_report_running', 'false');
         localStorage.removeItem('db_auto_report_refreshed');
         isSubmitting = false;
-        isLoopRunning = false; // 解绑排他锁
+        isLoopRunning = false;
         if (lastHighlightedNameEl) lastHighlightedNameEl.style.cssText = '';
-        const startBtn = document.getElementById('start-report-btn');
-        if (startBtn) { startBtn.innerText = '🐟 开启海鲜雷达'; startBtn.style.backgroundColor = 'rgba(214, 40, 40, 0.85)'; }
-        if (statusText) statusText.innerHTML = `<span style="color:#ff4d4d; font-weight:bold;">⏹ 已强行拉下电闸，扫描彻底停止</span>`;
-        if (statusGlow) statusGlow.innerText = '🐳';
-        addLog(`<span style="color:#ff4d4d"><b>🚨 海鲜号已强制归航！硬性阻断所有异步链条。</b></span>`);
+        if (noticeEl) noticeEl.innerHTML = `<span style="color:#b91c1c;font-weight:700;">⏹ 已停止扫描并释放锁</span>`;
+        addLog(`<span style="color:#b91c1c;"><b>🚨 已停止当前扫描任务</b></span>`);
+        syncButtonAndStatus();
     }
 
     async function startAutoReport() {
-        // 🔒【单例锁检查】：如果已经有实例在跑，拒绝再次启动
+        mountRisoPanel();
         if (isLoopRunning) {
             console.log('🔒 引擎正在运行中，拒绝并发触发 startAutoReport');
             return;
@@ -226,13 +341,24 @@
 
         isLoopRunning = true;
         setAutoStatus('true');
-        const startBtn = document.getElementById('start-report-btn');
-        if (startBtn) { startBtn.innerText = '🐳 拟真扫描中...'; startBtn.style.backgroundColor = 'rgba(28, 20, 20, 0.95)'; }
+        syncButtonAndStatus();
 
-        showProgressPanel(1);
+        // 🎯 起手先切往【看过-最新】（仅当本轮尚未起手跳转时）
+        const urlParams = new URLSearchParams(window.location.search);
+        if (!hasBootstrapped()) {
+            setBootstrapped(true);
+            if (urlParams.get('sort') !== 'time' || urlParams.get('status') !== 'P') {
+                const watchedLatestUrl = `${window.location.origin}${window.location.pathname}?sort=time&status=P`;
+                updateProgress(0, 1, `<span style="color:#1d4ed8;">🧭 正在切往【看过-最新】航道...</span>`);
+                await sleep(800);
+                isLoopRunning = false;
+                window.location.href = watchedLatestUrl;
+                return;
+            }
+        }
 
         const pageTransitionDelay = Math.round(4000 + Math.random() * 2000);
-        updateProgress(0, 1, `<span style="color:#00e575;">🌊 刚抵达新海域，进行 ${Math.round(pageTransitionDelay/1000)} 秒深潜观察（防漏抓）...</span>`, true);
+        updateProgress(0, 1, `<span style="color:#15803d;">🌊 刚抵达新海域，进行 ${Math.round(pageTransitionDelay / 1000)} 秒深潜观察（防漏抓）...</span>`);
         await sleep(pageTransitionDelay);
         if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
@@ -246,12 +372,12 @@
         if (targetComments.length === 0) {
             addLog(`🔍 当前水域全无低分黑评。5秒后航道跃迁...`);
             await sleep(5000);
-            isLoopRunning = false; // 释放锁
+            isLoopRunning = false;
             if (getAutoStatus()) navigateToNextPage();
             return;
         }
 
-        showProgressPanel(targetComments.length);
+        updateProgress(0, targetComments.length, `🎯 发现 ${targetComments.length} 条低分评论，准备清理`);
         let successCount = 0;
 
         for (let i = 0; i < targetComments.length; i++) {
@@ -259,7 +385,7 @@
 
             const comment = targetComments[i];
             const userName = comment.querySelector('.comment-info a')?.innerText || `未知用户`;
-            updateProgress(i + 1, targetComments.length, `🦞 锁定非法暗流：<strong>${userName}</strong>`, false);
+            updateProgress(i + 1, targetComments.length, `🦞 锁定非法暗流：<strong>${userName}</strong>`);
             highlightUserName(comment);
 
             forceCloseModal();
@@ -288,7 +414,7 @@
                 addLog(`📡 [${userName}] 第 ${shot}/7 发：探测弹窗加载...`);
                 const ready = await waitForSkeletonToFade(15000);
                 if (!ready) {
-                    addLog(`<span style="color:orange">⚠ 弹窗加载超时，清理强关并跳过本次。</span>`);
+                    addLog(`<span style="color:#d97706;">⚠ 弹窗加载超时，清理强关并跳过本次。</span>`);
                     forceCloseModal();
                     await sleep(1500);
                     continue;
@@ -342,7 +468,7 @@
                                 innerRadio.dispatchEvent(new Event('change', { bubbles: true }));
                             }
                         } else {
-                            addLog(`<span style="color:orange">⚠ 子选项 [${childText}] 寻轨失败，强制清场跳过。</span>`);
+                            addLog(`<span style="color:#d97706;">⚠ 子选项 [${childText}] 寻轨失败，强制清场跳过。</span>`);
                             forceCloseModal();
                             await sleep(1500);
                             continue;
@@ -364,14 +490,14 @@
                         if (!isSubmitting) {
                             isSubmitting = true;
                             submitBtn.click();
-                            addLog(`<span style="color:#00e575">✔ 第 ${shot}/7 发成功投送！[${parentText}${childText ? '➔' + childText : ''}]</span>`);
+                            addLog(`<span style="color:#15803d;">✔ 第 ${shot}/7 发成功投送！[${parentText}${childText ? '➔' + childText : ''}]</span>`);
                             successCount++;
                             await sleep(2500);
                             isSubmitting = false;
                         }
                     }
                 } else {
-                    addLog(`<span style="color:red">✘ 一级大类 [${parentText}] 未加载响应</span>`);
+                    addLog(`<span style="color:#b91c1c;">✘ 一级大类 [${parentText}] 未加载响应</span>`);
                 }
 
                 forceCloseModal();
@@ -380,25 +506,25 @@
 
             if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
-            // ⚡【方案 A 优化点】：深潜休眠缩短至 8-12 秒，常规散热缩短至 3-5 秒
             if (successCount > 0 && successCount % 2 === 0 && i < targetComments.length - 1) {
                 const deepWaitTime = Math.round(8000 + Math.random() * 4000);
-                updateProgress(i + 1, targetComments.length, `<span style="color:#ffb300;">💤 避险休眠：海鲜号静默深潜 ${Math.round(deepWaitTime/1000)} 秒...</span>`, true);
+                updateProgress(i + 1, targetComments.length, `<span style="color:#b45309;">💤 避险休眠：海鲜号静默深潜 ${Math.round(deepWaitTime / 1000)} 秒...</span>`);
                 await sleep(deepWaitTime);
             } else if (i < targetComments.length - 1) {
                 const waitTime = Math.round(3000 + Math.random() * 2000);
-                addLog(`⏱ 规避行为规律分析，散热 ${Math.round(waitTime/1000)} 秒...`);
+                addLog(`⏱ 规避行为规律分析，散热 ${Math.round(waitTime / 1000)} 秒...`);
                 await sleep(waitTime);
             }
         }
 
-        isLoopRunning = false; // 释放锁
+        isLoopRunning = false;
+        syncButtonAndStatus();
         if (getAutoStatus()) navigateToNextPage();
     }
 
     async function navigateToNextPage() {
         if (!getAutoStatus()) return;
-        isLoopRunning = false; // 跃迁前释放排他锁
+        isLoopRunning = false;
         const paginator = document.getElementById('paginator');
         if (paginator) {
             const nextBtn = paginator.querySelector('.next') || Array.from(paginator.querySelectorAll('a')).find(el => el.innerText.includes('后页'));
@@ -415,20 +541,31 @@
     async function handlePaginatorEnd() {
         if (!getAutoStatus()) return;
         const urlParams = new URLSearchParams(window.location.search);
-
         const curStatus = urlParams.get('status') || 'N';
+        const curSort = urlParams.get('sort') || 'new_score';
 
-        let nextStatus = curStatus;
-        const nextSort = 'time'; // 🔒 强制锁定最新排序
+        // 航道轮转：看过-最新 -> 在看-最新 -> 看过-热门 -> 在看-热门 -> 看过-最新
+        let nextSort = 'time';
+        let nextStatus = 'P';
 
-        if (curStatus === 'N') {
-            nextStatus = 'P'; // 在看最新 ➔ 看过最新
+        if (curSort === 'time' && curStatus === 'P') {
+            nextSort = 'time';
+            nextStatus = 'N';
+        } else if (curSort === 'time' && curStatus !== 'P') {
+            nextSort = 'new_score';
+            nextStatus = 'P';
+        } else if (curSort !== 'time' && curStatus === 'P') {
+            nextSort = 'new_score';
+            nextStatus = 'N';
         } else {
-            nextStatus = 'N'; // 看过最新 ➔ 🔄 咬合回起点：在看最新
+            nextSort = 'time';
+            nextStatus = 'P';
         }
 
+        const fromDesc = `${curStatus === 'P' ? '看过' : '在看'}-${curSort === 'time' ? '最新' : '热门'}`;
+        const toDesc = `${nextStatus === 'P' ? '看过' : '在看'}-${nextSort === 'time' ? '最新' : '热门'}`;
         const newUrl = `${window.location.origin}${window.location.pathname}?sort=${nextSort}&status=${nextStatus}`;
-        addLog(`🚀 跨海区精准跃迁：[从 ${curStatus==='N'?'在看':'看过'}-最新 ➔ 前往 ${nextStatus==='N'?'在看':'看过'}-最新]`);
+        addLog(`🚀 跨海区精准跃迁：[从 ${fromDesc} ➔ 前往 ${toDesc}]`);
         await sleep(2000);
         window.location.href = newUrl;
     }
@@ -437,11 +574,18 @@
         setInterval(() => {
             if (window.location.href !== currentUrl) {
                 currentUrl = window.location.href;
-                if (getAutoStatus() && !isLoopRunning) { createFloatButton(); startAutoReport(); }
+                if (getAutoStatus() && !isLoopRunning) { mountRisoPanel(); startAutoReport(); }
             }
         }, 500);
     }
 
-    window.addEventListener('load', () => { createFloatButton(); startUrlListener(); if (getAutoStatus() && !isLoopRunning) startAutoReport(); });
-    setTimeout(() => { createFloatButton(); if (getAutoStatus() && !panel && !isLoopRunning) startAutoReport(); }, 1500);
+    window.addEventListener('load', () => {
+        mountRisoPanel();
+        startUrlListener();
+        if (getAutoStatus() && !isLoopRunning) startAutoReport();
+    });
+    setTimeout(() => {
+        mountRisoPanel();
+        if (getAutoStatus() && !isLoopRunning && getAutoStatus()) startAutoReport();
+    }, 1500);
 })();
