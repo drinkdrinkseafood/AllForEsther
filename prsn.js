@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.6 Risograph 精简版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.6 Cyber Pop 2000版）
 // @namespace    http://tampermonkey.net/
 // @version      6.9.6
-// @description  Risograph孔版印刷风精简UI；起手先切至【看过-最新】，保持单例排他锁与【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
+// @description  Cyber Pop 2000 窗口UI；起手先切至【看过-最新】，保持单例排他锁与【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @match        *://movie.douban.com/subject/37069655/comments*
@@ -140,14 +140,27 @@
         return false;
     }
 
+    function updateProgressBar(current, total) {
+        if (!uiRoot) return;
+        const barEl = uiRoot.querySelector('[data-area="seg-bar"]');
+        if (!barEl) return;
+        const segments = barEl.querySelectorAll('.seg');
+        const ratio = total > 0 ? Math.min(1, Math.max(0, current / total)) : 0;
+        const activeCount = Math.round(ratio * segments.length);
+        segments.forEach((seg, idx) => {
+            seg.classList.toggle('on', idx < activeCount);
+        });
+    }
+
     function syncButtonAndStatus() {
         if (!uiRoot) return;
         const running = getAutoStatus() && isLoopRunning;
         const startBtn = uiRoot.querySelector('[data-a="start"]');
         const stopBtn = uiRoot.querySelector('[data-a="stop"]');
+        const labelEl = uiRoot.querySelector('[data-area="sys-label"]');
         if (startBtn) {
             startBtn.disabled = running;
-            startBtn.textContent = running ? '▶ 运行中' : '▶ 开启海鲜雷达';
+            startBtn.textContent = running ? '▶ RUNNING / 运行中' : '▶ START / 启动';
         }
         if (stopBtn) {
             stopBtn.disabled = !getAutoStatus();
@@ -155,8 +168,11 @@
         if (dotEl) {
             dotEl.classList.toggle('active', running);
         }
+        if (labelEl) {
+            labelEl.textContent = running ? 'SYSTEM ONLINE' : 'SYSTEM STANDBY';
+        }
         if (statusText) {
-            statusText.textContent = running ? `运行中 · ${getZoneLabel()}` : '待机中';
+            statusText.textContent = running ? `系统运行中 · ${getZoneLabel()}` : '系统待机中';
         }
     }
 
@@ -168,89 +184,178 @@
         document.body.appendChild(host);
 
         uiRoot = host.attachShadow({ mode: 'open' });
+        const segHtml = Array.from({ length: 14 }, () => `<span class="seg"></span>`).join('');
         uiRoot.innerHTML = `
         <style>
-            * { box-sizing: border-box; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+            * { box-sizing: border-box; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace, sans-serif; }
             .panel {
-                position: fixed; top: 80px; right: 20px; width: 348px;
-                background-color: #f4efe6;
-                background-image: radial-gradient(rgba(26, 25, 23, 0.075) 1px, transparent 0);
-                background-size: 10px 10px;
-                color: #1a1917;
-                border: 2px solid #1a1917;
-                border-radius: 4px;
-                box-shadow: 5px 5px 0px #1a1917;
-                overflow: hidden;
+                position: fixed; top: 80px; right: 20px; width: 356px;
+                background-color: #20D9E4;
+                background-image:
+                    linear-gradient(to right, rgba(255, 244, 223, 0.28) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(255, 244, 223, 0.28) 1px, transparent 1px);
+                background-size: 16px 16px;
+                color: #293642;
+                border: 2.5px solid #293642;
+                border-radius: 6px;
+                padding: 10px;
+                box-shadow: 5px 5px 0px #293642;
                 font-size: 12.5px;
             }
+            .win {
+                background: #FFF4DF;
+                border: 2.5px solid #293642;
+                box-shadow: 4px 4px 0px #293642;
+                overflow: hidden;
+            }
             header {
-                display: flex; align-items: center; gap: 8px; padding: 9px 12px;
-                background: #ff4d6d;
-                color: #fffdf9;
-                border-bottom: 2px solid #1a1917;
+                display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                padding: 6px 9px;
+                background-color: #FFCF42;
+                background-image: radial-gradient(rgba(41, 54, 66, 0.16) 1px, transparent 0);
+                background-size: 5px 5px;
+                color: #293642;
+                border-bottom: 2.5px solid #293642;
                 cursor: move; user-select: none;
             }
-            .logo { font-size: 14px; text-shadow: 1.5px 1.5px 0 #1a1917; }
-            .heading { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
-            .title { font-weight: 900; font-size: 13px; letter-spacing: 0.02em; text-shadow: 1.5px 1.5px 0 #1a1917; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-            .badge-ver { background: #1a1917; color: #f4efe6; font-size: 10px; padding: 1px 5px; border-radius: 2px; font-family: monospace; font-weight: 700; flex: none; }
-            button {
-                border: 1.5px solid #1a1917; border-radius: 3px; padding: 5px 10px;
-                font-size: 12px; font-weight: 800; background: #fffdf9; color: #1a1917; cursor: pointer;
+            .heading { display: flex; align-items: center; gap: 6px; min-width: 0; }
+            .title { font-weight: 900; font-size: 12.5px; letter-spacing: 0.03em; white-space: nowrap; }
+            .badge-ver { font-family: monospace; font-size: 11px; font-weight: 800; color: #293642; margin-left: 6px; }
+            .win-controls { display: flex; align-items: center; gap: 4px; flex: none; }
+            .win-btn {
+                width: 18px; height: 18px; padding: 0;
+                display: inline-flex; align-items: center; justify-content: center;
+                background: #FFF4DF; border: 2px solid #293642; border-radius: 0;
+                font-size: 11px; font-weight: 900; line-height: 1; color: #293642; cursor: pointer;
             }
-            button:hover:not(:disabled) { background: #f5efe4; }
-            button:active:not(:disabled) { transform: translate(1px, 1px); }
-            button:disabled { opacity: 0.45; cursor: not-allowed; }
-            button.primary { background: #ff4d6d; color: #fffdf9; box-shadow: 2px 2px 0 #1a1917; }
-            button.primary:hover:not(:disabled) { background: #f43f5e; }
-            button.icon { padding: 1px 7px; font-size: 14px; line-height: 1.2; box-shadow: 1.5px 1.5px 0 #1a1917; }
-            .body { padding: 10px 12px 12px; }
-            .status-strip {
-                display: flex; align-items: center; justify-content: space-between; gap: 8px;
-                background: #fffdf9; border: 1.5px solid #1a1917; padding: 6px 9px;
-                box-shadow: 2px 2px 0 #1a1917; margin-bottom: 9px; font-size: 11.5px;
+            .win-btn:hover { background: #FF94CE; }
+            .body { padding: 9px; }
+            .top-grid {
+                display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px;
+                margin-bottom: 8px;
             }
-            .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #a8a29e; border: 1.5px solid #1a1917; flex: none; margin-right: 6px; }
+            .status-box {
+                background: #D8FBFB; border: 2px solid #293642; padding: 6px 8px;
+                display: flex; flex-direction: column; justify-content: space-between; min-width: 0;
+            }
+            .sys-head {
+                display: flex; align-items: center; gap: 5px;
+                font-size: 10px; font-weight: 900; letter-spacing: 0.04em; color: #293642;
+                margin-bottom: 3px;
+            }
+            .dot {
+                display: inline-block; width: 8px; height: 8px;
+                background: #94a3b8; border: 1.5px solid #293642; flex: none;
+            }
             .dot.active { background: #16a34a; }
-            .counter { font-family: monospace; font-weight: 800; font-size: 11px; color: #1d4ed8; flex: none; }
-            .actions { display: flex; gap: 8px; margin-bottom: 9px; }
-            .actions .primary { flex: 1; }
+            .status-main {
+                font-weight: 900; font-size: 13px; color: #293642;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            }
+            .prog-box {
+                background: #FF94CE; border: 2px solid #293642; padding: 5px 8px;
+                display: flex; flex-direction: column; justify-content: space-between;
+                position: relative;
+            }
+            .prog-label {
+                font-size: 9.5px; font-weight: 900; letter-spacing: 0.05em; color: #293642;
+            }
+            .counter {
+                font-family: monospace; font-weight: 900; font-size: 15px; color: #293642;
+                line-height: 1.15; margin-top: 2px;
+            }
+            .seg-bar {
+                display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px;
+                margin-bottom: 8px;
+            }
+            .seg {
+                height: 7px; background: #FFF4DF; border: 1.5px solid #293642;
+            }
+            .seg.on { background: #20D9E4; }
+            .actions {
+                display: grid; grid-template-columns: 1.55fr 1fr; gap: 8px;
+                margin-bottom: 8px;
+            }
+            button.act-btn {
+                border: 2px solid #293642; border-radius: 0; padding: 6px 8px;
+                font-size: 12px; font-weight: 900; color: #293642; cursor: pointer;
+                box-shadow: 2.5px 2.5px 0px #293642;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            }
+            button.act-btn:hover:not(:disabled) { filter: brightness(0.97); }
+            button.act-btn:active:not(:disabled) { transform: translate(1.5px, 1.5px); box-shadow: 1px 1px 0px #293642; }
+            button.act-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+            button.start-btn { background: #FF94CE; }
+            button.stop-btn { background: #FFCF42; }
             .notice {
-                background: rgba(29, 78, 216, 0.08); border: 1.5px solid #1d4ed8; color: #1e3a8a;
-                padding: 6px 9px; font-size: 11.5px; font-weight: 600; margin-bottom: 9px; line-height: 1.4;
-                border-radius: 2px;
+                background: #FFFDF7; border: 2px solid #293642; color: #293642;
+                padding: 5px 8px; font-size: 11px; font-weight: 700; margin-bottom: 8px; line-height: 1.38;
+            }
+            .log-frame {
+                border: 2px solid #293642; background: #D8FBFB; overflow: hidden;
+            }
+            .log-bar {
+                display: flex; align-items: center; justify-content: space-between;
+                background: #20D9E4; border-bottom: 2px solid #293642;
+                padding: 3px 7px; font-size: 10px; font-weight: 900; color: #293642;
             }
             .log-wrap {
-                background: #fffdf9; border: 1.5px solid #1a1917; box-shadow: 2px 2px 0 #1d4ed8;
-                padding: 7px 8px; height: 176px; overflow-y: auto;
-                font-family: monospace; font-size: 11px; line-height: 1.45; color: #1a1917;
+                background: #E8FDFD; padding: 6px 7px; height: 150px; overflow-y: auto;
+                font-family: monospace; font-size: 11px; line-height: 1.45; color: #293642;
             }
             .log-line { margin-bottom: 3px; word-break: break-all; }
-            .log-time { color: #1d4ed8; font-weight: 700; margin-right: 4px; }
+            .log-time { color: #0f766e; font-weight: 800; margin-right: 4px; }
+            .footer-bar {
+                display: flex; align-items: center; justify-content: space-between;
+                margin-top: 7px; padding-top: 5px; border-top: 1.5px dashed #293642;
+                font-size: 10px; font-weight: 900; color: #293642;
+            }
         </style>
         <div class="panel">
-            <header>
-                <span class="logo" aria-hidden="true">✦</span>
-                <div class="heading">
-                    <span class="title">海鲜号低分清理</span>
-                    <span class="badge-ver">v6.9.6</span>
-                </div>
-                <button class="icon" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
-            </header>
-            <div class="body" data-area="body">
-                <div class="status-strip">
-                    <div style="display:flex;align-items:center;min-width:0;">
-                        <span class="dot" data-area="dot"></span>
-                        <b data-area="status" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">待机中</b>
+            <div class="win">
+                <header>
+                    <div class="heading">
+                        <span class="title">★ 海鲜号低分清理</span>
+                        <span class="badge-ver">V6.9.6</span>
                     </div>
-                    <div class="counter" data-area="counter">已清理 0 / 0</div>
+                    <div class="win-controls">
+                        <button class="win-btn" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
+                        <button class="win-btn" data-a="box" aria-label="展开日志">□</button>
+                        <button class="win-btn" data-a="close-min" aria-label="折叠">×</button>
+                    </div>
+                </header>
+                <div class="body" data-area="body">
+                    <div class="top-grid">
+                        <div class="status-box">
+                            <div class="sys-head">
+                                <span class="dot" data-area="dot"></span>
+                                <span data-area="sys-label">SYSTEM STANDBY</span>
+                            </div>
+                            <div class="status-main" data-area="status">系统待机中</div>
+                        </div>
+                        <div class="prog-box">
+                            <div class="prog-label">PROGRESS</div>
+                            <div class="counter" data-area="counter">0 / 0</div>
+                        </div>
+                    </div>
+                    <div class="seg-bar" data-area="seg-bar">${segHtml}</div>
+                    <div class="actions">
+                        <button class="act-btn start-btn" data-a="start">▶ START / 启动</button>
+                        <button class="act-btn stop-btn" data-a="stop" disabled>II 暂停</button>
+                    </div>
+                    <div class="notice" data-area="notice">起手先切【看过-最新】，按 看过最新 → 在看最新 → 看过热门 → 在看热门 循环。</div>
+                    <div class="log-frame">
+                        <div class="log-bar">
+                            <span>▣ SYSTEM LOG</span>
+                            <span>◇ ◇ ◇</span>
+                        </div>
+                        <div class="log-wrap" data-area="log"></div>
+                    </div>
+                    <div class="footer-bar">
+                        <span>♥ CONNECTED</span>
+                        <span>100% POWER ■</span>
+                    </div>
                 </div>
-                <div class="actions">
-                    <button class="primary" data-a="start">▶ 开启海鲜雷达</button>
-                    <button data-a="stop" disabled>暂 停</button>
-                </div>
-                <div class="notice" data-area="notice">起手先切【看过-最新】，按 看过最新 → 在看最新 → 看过热门 → 在看热门 循环。</div>
-                <div class="log-wrap" data-area="log"></div>
             </div>
         </div>`;
 
@@ -261,12 +366,22 @@
         logArea = uiRoot.querySelector('[data-area="log"]');
 
         const minBtn = uiRoot.querySelector('[data-a="min"]');
+        const boxBtn = uiRoot.querySelector('[data-a="box"]');
+        const closeMinBtn = uiRoot.querySelector('[data-a="close-min"]');
         const bodyEl = uiRoot.querySelector('[data-area="body"]');
-        minBtn.onclick = () => {
-            const collapsed = !bodyEl.hidden;
+
+        const toggleCollapse = (forceState) => {
+            const collapsed = typeof forceState === 'boolean' ? forceState : !bodyEl.hidden;
             bodyEl.hidden = collapsed;
             minBtn.textContent = collapsed ? '+' : '−';
             minBtn.setAttribute('aria-expanded', String(!collapsed));
+        };
+
+        minBtn.onclick = () => toggleCollapse();
+        closeMinBtn.onclick = () => toggleCollapse(true);
+        boxBtn.onclick = () => {
+            toggleCollapse(false);
+            if (logArea) logArea.style.height = logArea.style.height === '240px' ? '150px' : '240px';
         };
 
         const headerEl = uiRoot.querySelector('header');
@@ -314,7 +429,8 @@
         mountRisoPanel();
         if (uiRoot) {
             const counterEl = uiRoot.querySelector('[data-area="counter"]');
-            if (counterEl) counterEl.textContent = `已清理 ${current} / ${total}`;
+            if (counterEl) counterEl.textContent = `${current} / ${total}`;
+            updateProgressBar(current, total);
         }
         if (noticeEl && statusMsg) {
             noticeEl.innerHTML = statusMsg;
