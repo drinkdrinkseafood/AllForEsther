@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name         追剧弹幕小刊 V5.15.4 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
-// @description  Lo-Fi孔版印刷风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与大循环调度 + 剧集进度监控 + 安全区防误触点赞 + 面板内嵌错误与堆栈
+// @name         追剧弹幕小刊 V5.15.5 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
+// @description  Lo-Fi孔版印刷风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与大循环调度 + 剧集进度监控 + 安全区防误触点赞 + 面板内嵌错误与堆栈 + 环状日志
 // @match        *://*.iqiyi.com/*
 // @grant        none
 // @run-at       document-idle
@@ -30,6 +30,42 @@
     let videoWatchTimer = null;
     let episodeEndLock = false;
     let delayStartTask = null;
+
+    // ─── 轻量级环状 Debug 日志与 GPU 摘要 ───
+    const DEBUG_LOG_MAX = 30;
+    const debugLogs = [];
+    const bootAt = performance.now();
+    let diagSeq = 0;
+    let lastDiagnosticText = '';
+
+    function pushLog(tag, message) {
+        const now = new Date();
+        const timeStr = now.toTimeString().slice(0, 8);
+        const relSec = ((performance.now() - bootAt) / 1000).toFixed(1);
+        const line = `[${timeStr} +${relSec}s][${tag}] ${String(message)}`;
+        debugLogs.push(line);
+        if (debugLogs.length > DEBUG_LOG_MAX) {
+            debugLogs.shift();
+        }
+    }
+
+    async function getGpuAdapterSummary() {
+        try {
+            if (typeof navigator === 'undefined' || !navigator.gpu) return 'navigator.gpu: undefined';
+            const adapter = await navigator.gpu.requestAdapter();
+            if (!adapter) return 'adapter: null';
+            const info = adapter.info || {};
+            const parts = [
+                info.vendor && `vendor=${info.vendor}`,
+                info.architecture && `arch=${info.architecture}`,
+                info.device && `device=${info.device}`,
+                info.description && `desc=${info.description}`
+            ].filter(Boolean);
+            return parts.length ? `adapter(${parts.join(', ')})` : 'adapter: available (no info fields)';
+        } catch (e) {
+            return `adapter error: ${e?.message || String(e)}`;
+        }
+    }
 
     // ─── 基础配置 ───
     const CONFIG = {
@@ -88,7 +124,6 @@
     function computePacedIntervalMs(baseSec, jitterMaxSec = ROLLING.jitterMaxSec) {
         const safeBase = Math.max(5, Math.min(600, Number(baseSec) || 25));
         const jitterSec = Math.random() * Math.max(1, jitterMaxSec);
-        // 偶尔拉长一拍冷却，避免长时间匀速心跳
         const longBreathBoost = Math.random() < 0.22 ? safeBase * (0.25 + Math.random() * 0.25) : 0;
         return Math.round((safeBase + jitterSec + longBreathBoost) * 1000);
     }
@@ -163,6 +198,7 @@
 
     // ─── 本地 WebGPU 模型推理封装 (@mlc-ai/web-llm) + 可选镜像源 + 单句/讨论双 Prompt ───
     const MODEL_IDS = {
+        '0.6B': 'Qwen3-0.6B-q4f16_1-MLC',
         '1.5B': 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
         '3B': 'Qwen2.5-3B-Instruct-q4f16_1-MLC',
         '7B': 'Qwen2.5-7B-Instruct-q4f16_1-MLC'
@@ -230,6 +266,7 @@
                 model: applyMirrorToUrl(rec.model, mirrorBase)
             };
         });
+        pushLog('cfg', `buildAppConfig model=${modelId} mirror=${mirrorBase || '(官方默认)'}`);
         return {
             ...(webllm?.prebuiltAppConfig || {}),
             model_list: modelList
@@ -248,7 +285,7 @@
         return { cfg };
     }
 
-    function formatErrorDetail(err, extra = {}) {
+    function buildDiagnosticSnapshot(err, extra = {}, gpuSummary = '探测中...') {
         const timeStr = new Date().toLocaleTimeString('zh-CN', { hour12: false });
         const name = err?.name || 'Error';
         const message = err?.message || String(err || '未知错误');
@@ -256,6 +293,11 @@
         const stack = err?.stack
             ? String(err.stack).split('\n').slice(0, 8).join('\n')
             : '(无堆栈信息)';
+        const online = typeof navigator !== 'undefined' ? navigator.onLine : 'unknown';
+        const vis = typeof document !== 'undefined' ? document.visibilityState : 'unknown';
+        const origin = typeof location !== 'undefined' ? location.origin : 'unknown';
+        const recentLogs = debugLogs.length ? debugLogs.join('\n') : '(暂无运行日志)';
+
         const meta = [
             `时间: ${timeStr}`,
             `WebGPU: ${Boolean(navigator.gpu)}`,
@@ -263,7 +305,14 @@
             extra.modelId ? `模型: ${extra.modelId}` : '',
             extra.mirrorBase !== undefined ? `镜像: ${extra.mirrorBase || '(官方默认)'}` : ''
         ].filter(Boolean).join(' | ');
-        return `${meta}\n${name}: ${message}${cause}\n堆栈:\n${stack}`;
+
+        return [
+            meta,
+            `环境: online=${online} | visibility=${vis} | origin=${origin} | GPU: ${gpuSummary}`,
+            `${name}: ${message}${cause}`,
+            `堆栈:\n${stack}`,
+            `最近日志 (${debugLogs.length}/${DEBUG_LOG_MAX}):\n${recentLogs}`
+        ].join('\n');
     }
 
     class GenerationProvider {
@@ -275,13 +324,22 @@
         }
         async init() {
             const t0 = performance.now();
+            pushLog('llm', `init start model=${this.cfg.modelId} mirror=${this.cfg.mirrorBase || '(官方默认)'}`);
             if (!navigator.gpu) throw new Error('当前浏览器不支持 WebGPU，请使用新版 Chrome/Edge');
             const webllm = await import('https://esm.run/@mlc-ai/web-llm');
+            pushLog('llm', 'imported @mlc-ai/web-llm');
             if (this.closed) return {};
+            let lastBucket = -1;
             const engineOptions = {
                 initProgressCallback: p => {
                     if (!this.closed && this.onProgress) {
                         this.onProgress({ stage: 'loading', progress: p.progress, text: p.text });
+                    }
+                    const pct = Number.isFinite(p?.progress) ? Math.floor(p.progress * 100) : -1;
+                    const bucket = pct >= 0 ? Math.floor(pct / 20) : -1;
+                    if (bucket !== lastBucket && bucket >= 0) {
+                        lastBucket = bucket;
+                        pushLog('llm', `progress ${pct}% ${String(p.text || '').slice(0, 40)}`);
                     }
                 }
             };
@@ -289,7 +347,9 @@
                 engineOptions.appConfig = buildAppConfig(webllm, this.cfg.modelId, this.cfg.mirrorBase);
             }
             this.engine = await webllm.CreateMLCEngine(this.cfg.modelId, engineOptions);
-            return { loadMs: performance.now() - t0 };
+            const loadMs = performance.now() - t0;
+            pushLog('llm', `init ready in ${Math.round(loadMs)}ms`);
+            return { loadMs };
         }
         async generate(ctx) {
             if (!this.engine || this.closed) {
@@ -320,6 +380,7 @@
         }
         close() {
             this.closed = true;
+            pushLog('llm', 'provider closed');
             if (this.engine?.unload) { try { this.engine.unload(); } catch { } }
             this.engine = null;
         }
@@ -625,6 +686,7 @@
                     inputEl.dispatchEvent(new Event('input', { bubbles: true }));
                 }, 150);
                 markWriteActivity();
+                pushLog('danmu', `sent: ${text}`);
             }, 500);
             return { ok: true };
         } catch (e) {
@@ -685,6 +747,7 @@
             }
             sendBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
             markWriteActivity();
+            pushLog('discuss', `sent: ${finalText}`);
             await wait(200);
             setNativeValue(targetInput, '');
             return { ok: true };
@@ -789,13 +852,14 @@
                 markDanmuBox(el);
                 recordLikeEvent();
                 likeClicks++;
+                if (likeClicks % 10 === 1) pushLog('like', `clicked total=${likeClicks}`);
                 updateCounters();
                 break;
             }
         }
     }
 
-    // ─── 3. Lo-Fi 印刷风双标签页 UI（保留印刷风 + 镜像源 + 间隔 + 写讨论开关与状态 + 大循环 + 错误诊断框） ───
+    // ─── 3. Lo-Fi 印刷风双标签页 UI ───
     const savedInterval = Math.max(5, Math.min(300, Number(localStorage.getItem('iqiyi_danmu_interval_sec')) || ROLLING.defaultIntervalSec));
     const savedLoopInterval = Math.max(15, Math.min(600, Number(localStorage.getItem('iqiyi_loop_interval_sec')) || ROLLING.defaultLoopIntervalSec));
     const savedMirror = localStorage.getItem('iqiyi_danmu_hf_mirror') || '';
@@ -807,7 +871,7 @@
         <span class="logo" aria-hidden="true">✦</span>
         <div class="heading">
             <span class="title">追剧弹幕小刊</span>
-            <span class="badge-ver">V5.15.4 RISO</span>
+            <span class="badge-ver">V5.15.5 RISO</span>
         </div>
         <button class="icon" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
     </header>
@@ -830,6 +894,7 @@
         <div data-view="live" role="tabpanel">
             <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
                 <select data-area="llm-model" style="flex:1;">
+                    <option value="0.6B">Qwen3-0.6B (约1.4G·低显存)</option>
                     <option value="1.5B">Qwen2.5-1.5B (1.6G)</option>
                     <option value="3B">Qwen2.5-3B (2.4G)</option>
                     <option value="7B">Qwen2.5-7B (5.0G)</option>
@@ -872,7 +937,7 @@
                 <span class="discuss-status" data-area="discuss-status">待机中（已写 0 条）</span>
             </div>
 
-            <div class="notice" data-area="pipeline-status">✎ 点击「启动流水线」：本地 WebGPU 即时改写弹幕 + 周期写讨论 + 大循环与点赞。</div>
+            <div class="notice" data-area="pipeline-status">✎ 点击「启动流水线」：勾选“写讨论”时加载本地 WebGPU 模型，不勾则仅跑弹幕与点赞。</div>
 
             <div class="diag-wrap" data-area="diag-box" hidden>
                 <div class="diag-head">
@@ -911,13 +976,31 @@
     const mirrorInput = area('hf-mirror-input');
     const discussToggle = area('auto-discuss-toggle');
 
-    function showDiagnostic(err, extra = {}) {
+    function renderDiagnosticBox(text) {
         if (!diagBox || !diagPre) return;
-        diagPre.textContent = formatErrorDetail(err, extra);
+        diagPre.textContent = text;
         diagBox.hidden = false;
     }
 
+    async function showDiagnostic(err, extra = {}) {
+        if (!diagBox || !diagPre) return;
+        const msg = err?.message || String(err || '未知错误');
+        pushLog('diag', `[${extra.stage || 'unknown'}] ${msg}`);
+
+        lastDiagnosticText = buildDiagnosticSnapshot(err, extra, '探测中...');
+        renderDiagnosticBox(lastDiagnosticText);
+
+        const seq = ++diagSeq;
+        const gpuSummary = await getGpuAdapterSummary();
+        if (seq !== diagSeq) return;
+
+        lastDiagnosticText = buildDiagnosticSnapshot(err, extra, gpuSummary);
+        renderDiagnosticBox(lastDiagnosticText);
+    }
+
     function clearDiagnostic() {
+        diagSeq++;
+        lastDiagnosticText = '';
         if (!diagBox || !diagPre) return;
         diagPre.textContent = '';
         diagBox.hidden = true;
@@ -1344,6 +1427,7 @@
     }
 
     function startTimers() {
+        pushLog('loop', 'startTimers');
         if (timer) clearInterval(timer);
         stepScan();
         timer = setInterval(stepScan, 1000);
@@ -1385,6 +1469,7 @@
     }
 
     function stopAll({ keepModel = false } = {}) {
+        pushLog('loop', `stopAll keepModel=${keepModel}`);
         pipelineRunning = false;
         discussionLoop.stop();
         if (timer) { clearInterval(timer); timer = null; }
@@ -1421,6 +1506,9 @@
         try { localStorage.setItem('iqiyi_danmu_hf_mirror', mirrorVal); } catch { }
 
         const cfg = generationConfig(size, mirrorVal);
+        const needsLlm = Boolean(discussToggle?.checked);
+        pushLog('startAll', `size=${size} needsLlm=${needsLlm} mirror=${cfg.mirrorBase || '(官方默认)'}`);
+
         const token = ++llmSession.token;
         dot.classList.add('active');
         q('[data-a="start-all"]').disabled = true;
@@ -1428,6 +1516,14 @@
         area('llm-model').disabled = true;
         mirrorInput.disabled = true;
         startTimers();
+
+        if (!needsLlm) {
+            llmSession.state = 'disabled';
+            statusEl.textContent = '运行中 · 仅弹幕/点赞';
+            pipeStatus.textContent = '✎ 未勾选“写讨论”，已跳过本地模型加载（仅执行弹幕与点赞）';
+            discussionLoop.refreshStatus();
+            return;
+        }
 
         if (isLlmEngineReady() && llmSession.provider.cfg?.modelId === cfg.modelId && llmSession.provider.cfg?.mirrorBase === cfg.mirrorBase) {
             statusEl.textContent = `运行中 · ${size}`;
@@ -1472,24 +1568,24 @@
     }
 
     window.addEventListener('unhandledrejection', event => {
-    const reason = event?.reason;
-    if (!reason) return;
-    const msg = reason?.message || String(reason);
-    const stack = reason?.stack ? String(reason.stack) : '';
+        const reason = event?.reason;
+        if (!reason) return;
+        const msg = reason?.message || String(reason);
+        const stack = reason?.stack ? String(reason.stack) : '';
 
-    if (/127\.0\.0\.1:164\d*/.test(msg) || /127\.0\.0\.1:164\d*/.test(stack) || /qysdk/i.test(stack)) {
-        return;
-    }
+        if (/127\.0\.0\.1:164\d*/.test(msg) || /127\.0\.0\.1:164\d*/.test(stack) || /qysdk/i.test(stack)) {
+            return;
+        }
 
-    if (pipeStatus && (pipelineRunning || llmSession.state === 'loading' || llmSession.state === 'error')) {
-        pipeStatus.textContent = '⚠ 未捕获异步错误：' + msg;
-    }
-    showDiagnostic(reason instanceof Error ? reason : new Error(msg), {
-        stage: 'unhandledrejection',
-        modelId: llmSession.provider?.cfg?.modelId,
-        mirrorBase: llmSession.provider?.cfg?.mirrorBase
+        if (pipeStatus && (pipelineRunning || llmSession.state === 'loading' || llmSession.state === 'error')) {
+            pipeStatus.textContent = '⚠ 未捕获异步错误：' + msg;
+        }
+        showDiagnostic(reason instanceof Error ? reason : new Error(msg), {
+            stage: 'unhandledrejection',
+            modelId: llmSession.provider?.cfg?.modelId,
+            mirrorBase: llmSession.provider?.cfg?.mirrorBase
+        });
     });
-});
 
     // ─── 剧集进度与切集自动恢复监听 ───
     function bindVideoProgressWatch() {
@@ -1571,11 +1667,11 @@
         await discussionLoop.runOnce(true);
     };
     q('[data-a="copy-diag"]').onclick = async () => {
-        const text = diagPre?.textContent || '';
+        const text = lastDiagnosticText || diagPre?.textContent || '';
         if (!text) return;
         try {
             await navigator.clipboard.writeText(text);
-            pipeStatus.textContent = '✓ 已复制诊断详情与堆栈';
+            pipeStatus.textContent = '✓ 已复制诊断详情、GPU 摘要与最近日志';
         } catch {
             pipeStatus.textContent = 'ℹ 请长按诊断框文本手动复制';
         }
