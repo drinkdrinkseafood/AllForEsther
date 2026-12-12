@@ -676,8 +676,13 @@
             }
 
             isLoopRunning = false;
-            syncButtonAndStatus();
-            if (getAutoStatus()) await navigateToNextPage();
+            if (getAutoStatus()) {
+                isNavigating = true;
+                syncButtonAndStatus();
+                await navigateToNextPage();
+            } else {
+                syncButtonAndStatus();
+            }
         } catch (err) {
             console.error('海鲜引擎运行异常:', err);
             addLog(`<span style="color:#b91c1c;">⚠ 运行异常，准备自动恢复...</span>`);
@@ -689,15 +694,24 @@
     }
 
     async function navigateToNextPage() {
-        if (!getAutoStatus()) return;
+        if (!getAutoStatus()) { isNavigating = false; syncButtonAndStatus(); return; }
         isLoopRunning = false;
+        isNavigating = true;
+        syncButtonAndStatus();
+
         const paginator = document.getElementById('paginator');
         if (paginator) {
             const nextBtn = paginator.querySelector('.next') || Array.from(paginator.querySelectorAll('a')).find(el => el.innerText.includes('后页'));
-            if (nextBtn && nextBtn.getAttribute('href') && !nextBtn.classList.contains('disabled')) {
-                isNavigating = true;
-                syncButtonAndStatus();
+            const href = nextBtn && nextBtn.getAttribute('href');
+            if (nextBtn && href && !nextBtn.classList.contains('disabled')) {
+                const targetUrl = new URL(href, window.location.href).href;
+                addLog(`📄 准备翻往下一页...`);
                 nextBtn.click();
+                setTimeout(() => {
+                    if (getAutoStatus() && window.location.href === currentUrl) {
+                        window.location.href = targetUrl;
+                    }
+                }, 2500);
                 setTimeout(() => {
                     if (getAutoStatus() && window.location.href === currentUrl) {
                         isNavigating = false;
@@ -711,7 +725,10 @@
     }
 
     async function handlePaginatorEnd() {
-        if (!getAutoStatus()) return;
+        if (!getAutoStatus()) { isNavigating = false; syncButtonAndStatus(); return; }
+        isNavigating = true;
+        syncButtonAndStatus();
+
         const urlParams = new URLSearchParams(window.location.search);
         const curStatus = urlParams.get('status') || 'N';
         const curSort = urlParams.get('sort') || 'new_score';
@@ -737,8 +754,6 @@
         const fromDesc = `${curStatus === 'P' ? '看过' : '在看'}-${curSort === 'time' ? '最新' : '热门'}`;
         const toDesc = `${nextStatus === 'P' ? '看过' : '在看'}-${nextSort === 'time' ? '最新' : '热门'}`;
         const newUrl = `${window.location.origin}${window.location.pathname}?sort=${nextSort}&status=${nextStatus}`;
-        isNavigating = true;
-        syncButtonAndStatus();
         addLog(`🚀 跨海区精准跃迁：[从 ${fromDesc} ➔ 前往 ${toDesc}]`);
         await sleep(2000);
         if (!getAutoStatus()) {
@@ -747,6 +762,11 @@
             return;
         }
         window.location.href = newUrl;
+        setTimeout(() => {
+            if (getAutoStatus() && window.location.href === currentUrl) {
+                window.location.assign(newUrl);
+            }
+        }, 2500);
         setTimeout(() => {
             if (getAutoStatus() && window.location.href === currentUrl) {
                 isNavigating = false;
@@ -770,6 +790,11 @@
         if (!document.hidden) {
             ensureLoopAlive();
         }
+    });
+
+    window.addEventListener('pageshow', () => {
+        isNavigating = false;
+        ensureLoopAlive();
     });
 
     window.addEventListener('load', () => {
