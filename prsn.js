@@ -12,6 +12,27 @@
 
 (function() {
     'use strict';
+        // 禁止在 iframe 中运行
+    if (window.top !== window.self) {
+        return;
+    }
+
+    // 检查当前域名
+    if (location.hostname !== 'movie.douban.com') {
+        return;
+    }
+
+    // 检查是否属于指定页面
+    const allowedPaths = [
+        '/subject/36466246/comments',
+        '/subject/37069655/comments'
+    ];
+
+    const currentPath = location.pathname.replace(/\/$/, '');
+
+    if (!allowedPaths.includes(currentPath)) {
+        return;
+    }
 
     // 🛡️【核心防卡死锁】：全静默拦截原生 alert 与 confirm
     const noop = () => {};
