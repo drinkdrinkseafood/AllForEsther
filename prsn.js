@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.6 Cyber Pop 2000版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.7 Cyber Pop 2000版）
 // @namespace    http://tampermonkey.net/
-// @version      6.9.6
+// @version      6.9.7
 // @description  Cyber Pop 2000 窗口UI；起手先切至【看过-最新】，保持单例排他锁与【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
@@ -58,7 +58,6 @@
     let uiRoot, panel, dotEl, statusText, noticeEl, logArea;
     let isSubmitting = false;
     let isLoopRunning = false;
-    let isNavigating = false;
     let lastHighlightedNameEl = null;
     let currentUrl = window.location.href;
     let mouseX = 0, mouseY = 0;
@@ -155,40 +154,25 @@
 
     function syncButtonAndStatus() {
         if (!uiRoot) return;
-        const active = getAutoStatus() && (isLoopRunning || isNavigating);
+        const running = getAutoStatus() && isLoopRunning;
         const startBtn = uiRoot.querySelector('[data-a="start"]');
         const stopBtn = uiRoot.querySelector('[data-a="stop"]');
         const labelEl = uiRoot.querySelector('[data-area="sys-label"]');
         if (startBtn) {
-            startBtn.disabled = active;
-            startBtn.textContent = active ? '▶ RUNNING / 运行中' : '▶ START / 启动';
+            startBtn.disabled = running;
+            startBtn.textContent = running ? '▶ RUNNING / 运行中' : '▶ START / 启动';
         }
         if (stopBtn) {
             stopBtn.disabled = !getAutoStatus();
         }
         if (dotEl) {
-            dotEl.classList.toggle('active', active);
+            dotEl.classList.toggle('active', running);
         }
         if (labelEl) {
-            labelEl.textContent = active ? 'SYSTEM ONLINE' : 'SYSTEM STANDBY';
+            labelEl.textContent = running ? 'SYSTEM ONLINE' : 'SYSTEM STANDBY';
         }
         if (statusText) {
-            if (!getAutoStatus()) {
-                statusText.textContent = '系统待机中';
-            } else if (isNavigating) {
-                statusText.textContent = `航道跃迁中 · ${getZoneLabel()}`;
-            } else {
-                statusText.textContent = `系统运行中 · ${getZoneLabel()}`;
-            }
-        }
-    }
-
-    function ensureLoopAlive() {
-        mountRisoPanel();
-        if (getAutoStatus() && !isLoopRunning && !isNavigating) {
-            startAutoReport();
-        } else {
-            syncButtonAndStatus();
+            statusText.textContent = running ? `系统运行中 · ${getZoneLabel()}` : '系统待机中';
         }
     }
 
@@ -332,7 +316,7 @@
                 <header>
                     <div class="heading">
                         <span class="title">★ SEAFOOD.EXE</span>
-                        <span class="badge-ver">V6.9.6</span>
+                        <span class="badge-ver">V6.9.7</span>
                     </div>
                     <div class="win-controls">
                         <button class="win-btn" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
@@ -479,7 +463,6 @@
         localStorage.removeItem('db_auto_report_refreshed');
         isSubmitting = false;
         isLoopRunning = false;
-        isNavigating = false;
         if (lastHighlightedNameEl) lastHighlightedNameEl.style.cssText = '';
         if (noticeEl) noticeEl.innerHTML = `<span style="color:#b91c1c;font-weight:700;">⏹ 已停止扫描并释放锁</span>`;
         addLog(`<span style="color:#b91c1c;"><b>🚨 已停止当前扫描任务</b></span>`);
@@ -488,247 +471,212 @@
 
     async function startAutoReport() {
         mountRisoPanel();
-        if (isLoopRunning || isNavigating) {
+        if (isLoopRunning) {
             console.log('🔒 引擎正在运行中，拒绝并发触发 startAutoReport');
             return;
         }
 
         isLoopRunning = true;
-        isNavigating = false;
         setAutoStatus('true');
         syncButtonAndStatus();
 
-        try {
-            // 🎯 起手先切往【看过-最新】（仅当本轮尚未起手跳转时）
-            const urlParams = new URLSearchParams(window.location.search);
-            if (!hasBootstrapped()) {
-                setBootstrapped(true);
-                if (urlParams.get('sort') !== 'time' || urlParams.get('status') !== 'P') {
-                    const watchedLatestUrl = `${window.location.origin}${window.location.pathname}?sort=time&status=P`;
-                    updateProgress(0, 1, `<span style="color:#1d4ed8;">🧭 正在切往【看过-最新】航道...</span>`);
-                    await sleep(800);
-                    isNavigating = true;
-                    isLoopRunning = false;
-                    syncButtonAndStatus();
-                    window.location.href = watchedLatestUrl;
-                    return;
-                }
-            }
-
-            const pageTransitionDelay = Math.round(4000 + Math.random() * 2000);
-            updateProgress(0, 1, `<span style="color:#15803d;">🌊 刚抵达新海域，进行 ${Math.round(pageTransitionDelay / 1000)} 秒深潜观察（防漏抓）...</span>`);
-            await sleep(pageTransitionDelay);
-            if (!getAutoStatus()) { stopAutoReport(); return; }
-
-            const commentItems = document.querySelectorAll('.comment-item');
-
-            // ==================== 💥 清理区（核心火炮） ====================
-            const targetComments = Array.from(commentItems).filter(item => {
-                return item.querySelector('.rating.allstar10') || item.querySelector('.rating.allstar20') || item.querySelector('[class*="allstar10"]') || item.querySelector('[class*="allstar20"]');
-            });
-
-            if (targetComments.length === 0) {
-                addLog(`🔍 当前水域全无低分黑评。5秒后航道跃迁...`);
-                await sleep(5000);
+        // 🎯 起手先切往【看过-最新】（仅当本轮尚未起手跳转时）
+        const urlParams = new URLSearchParams(window.location.search);
+        if (!hasBootstrapped()) {
+            setBootstrapped(true);
+            if (urlParams.get('sort') !== 'time' || urlParams.get('status') !== 'P') {
+                const watchedLatestUrl = `${window.location.origin}${window.location.pathname}?sort=time&status=P`;
+                updateProgress(0, 1, `<span style="color:#1d4ed8;">🧭 正在切往【看过-最新】航道...</span>`);
+                await sleep(800);
                 isLoopRunning = false;
-                if (getAutoStatus()) await navigateToNextPage();
+                window.location.href = watchedLatestUrl;
                 return;
             }
+        }
 
-            updateProgress(0, targetComments.length, `🎯 发现 ${targetComments.length} 条低分评论，准备清理`);
-            let successCount = 0;
+        const pageTransitionDelay = Math.round(4000 + Math.random() * 2000);
+        updateProgress(0, 1, `<span style="color:#15803d;">🌊 刚抵达新海域，进行 ${Math.round(pageTransitionDelay / 1000)} 秒深潜观察（防漏抓）...</span>`);
+        await sleep(pageTransitionDelay);
+        if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
-            for (let i = 0; i < targetComments.length; i++) {
-                if (!getAutoStatus()) { stopAutoReport(); return; }
+        const commentItems = document.querySelectorAll('.comment-item');
 
-                const comment = targetComments[i];
-                const userName = comment.querySelector('.comment-info a')?.innerText || `未知用户`;
-                updateProgress(i + 1, targetComments.length, `🦞 锁定非法暗流：<strong>${userName}</strong>`);
-                highlightUserName(comment);
+        // ==================== 💥 清理区（核心火炮） ====================
+        const targetComments = Array.from(commentItems).filter(item => {
+            return item.querySelector('.rating.allstar10') || item.querySelector('.rating.allstar20') || item.querySelector('[class*="allstar10"]') || item.querySelector('[class*="allstar20"]');
+        });
 
-                forceCloseModal();
-                await sleep(800);
-                comment.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                await sleep(1200 + Math.random() * 800);
+        if (targetComments.length === 0) {
+            addLog(`🔍 当前水域全无低分黑评。5秒后航道跃迁...`);
+            await sleep(5000);
+            isLoopRunning = false;
+            if (getAutoStatus()) navigateToNextPage();
+            return;
+        }
 
-                if (!getAutoStatus()) { stopAutoReport(); return; }
+        updateProgress(0, targetComments.length, `🎯 发现 ${targetComments.length} 条低分评论，准备清理`);
+        let successCount = 0;
 
-                let shuffledRoutes = [...SEAFOOD_TARGETS].sort(() => 0.5 - Math.random());
+        for (let i = 0; i < targetComments.length; i++) {
+            if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
-                for (let shot = 1; shot <= 7; shot++) {
-                    if (!getAutoStatus()) { stopAutoReport(); return; }
+            const comment = targetComments[i];
+            const userName = comment.querySelector('.comment-info a')?.innerText || `未知用户`;
+            updateProgress(i + 1, targetComments.length, `🦞 锁定非法暗流：<strong>${userName}</strong>`);
+            highlightUserName(comment);
 
-                    await sleep(1000);
-                    if (!getAutoStatus()) { stopAutoReport(); return; }
+            forceCloseModal();
+            await sleep(800);
+            comment.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            await sleep(1200 + Math.random() * 800);
 
-                    const reportSpan = comment.querySelector('.comment-report .report') || comment.querySelector('.report') || Array.from(comment.querySelectorAll('span, a')).find(el => el.innerText.trim() === '投诉' || el.innerText.trim() === '举报');
-                    if (!reportSpan) break;
+            if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
-                    await simulateMouseMove(reportSpan);
-                    await sleep(300);
-                    if (!getAutoStatus()) { stopAutoReport(); return; }
-                    reportSpan.dispatchEvent(new MouseEvent('click', { bubbles: true, view: window }));
+            let shuffledRoutes = [...SEAFOOD_TARGETS].sort(() => 0.5 - Math.random());
 
-                    addLog(`📡 [${userName}] 第 ${shot}/7 发：探测弹窗加载...`);
-                    const ready = await waitForSkeletonToFade(15000);
-                    if (!ready) {
-                        addLog(`<span style="color:#d97706;">⚠ 弹窗加载超时，清理强关并跳过本次。</span>`);
-                        forceCloseModal();
-                        await sleep(1500);
-                        continue;
-                    }
+            for (let shot = 1; shot <= 7; shot++) {
+                if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
-                    const [parentText, childText] = shuffledRoutes[(shot - 1) % shuffledRoutes.length];
-                    addLog(`⏱ 第 ${shot}/7 发装填：[${parentText}${childText ? ' - ' + childText : ''}]...`);
+                await sleep(1000);
+                if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
 
-                    const parentOption = await new Promise((resolve) => {
-                        const startTime = Date.now();
-                        const interval = setInterval(() => {
-                            const found = Array.from(document.querySelectorAll('.report-reason-item-title')).find(el => el.innerText.replace(/\s+/g, '').includes(parentText));
-                            if (found) { clearInterval(interval); resolve(found); }
-                            else if (Date.now() - startTime > 4000) { clearInterval(interval); resolve(null); }
-                        }, 150);
-                    });
+                const reportSpan = comment.querySelector('.comment-report .report') || comment.querySelector('.report') || Array.from(comment.querySelectorAll('span, a')).find(el => el.innerText.trim() === '投诉' || el.innerText.trim() === '举报');
+                if (!reportSpan) break;
 
-                    if (parentOption) {
-                        await simulateMouseMove(parentOption);
-                        if (!getAutoStatus()) { stopAutoReport(); return; }
+                await simulateMouseMove(reportSpan);
+                await sleep(300);
+                if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
+                reportSpan.dispatchEvent(new MouseEvent('click', { bubbles: true, view: window }));
 
-                        dispatchRealClick(parentOption);
-
-                        if (childText && childText.trim() !== "") {
-                            addLog(`📂 大分类已点击，等待子选项动画...`);
-                            await sleep(1500 + Math.random() * 500);
-                            if (!getAutoStatus()) { stopAutoReport(); return; }
-
-                            let childOption = Array.from(document.querySelectorAll('.report-reason-item-subs-item')).find(el => {
-                                const cleanText = el.innerText.replace(/\s+/g, '');
-                                return cleanText.includes(childText);
-                            });
-
-                            if (!childOption) {
-                                childOption = Array.from(document.querySelectorAll('div, button, span, label, p, li')).find(el => {
-                                    const cleanText = el.innerText.replace(/\s+/g, '');
-                                    return cleanText.includes(childText) && cleanText.length < 15;
-                                });
-                            }
-
-                            if (childOption) {
-                                await simulateMouseMove(childOption);
-                                await sleep(400);
-                                if (!getAutoStatus()) { stopAutoReport(); return; }
-
-                                dispatchRealClick(childOption);
-
-                                const innerRadio = childOption.querySelector('input[type="radio"]') || childOption.parentNode.querySelector('input[type="radio"]');
-                                if (innerRadio) {
-                                    innerRadio.checked = true;
-                                    innerRadio.dispatchEvent(new Event('change', { bubbles: true }));
-                                }
-                            } else {
-                                addLog(`<span style="color:#d97706;">⚠ 子选项 [${childText}] 寻轨失败，强制清场跳过。</span>`);
-                                forceCloseModal();
-                                await sleep(1500);
-                                continue;
-                            }
-                        } else {
-                            addLog(`⚡ 大类 [${parentText}] 无二级子类，直接进入提交状态...`);
-                            await sleep(400);
-                        }
-
-                        const waitBeforeSubmit = 2000 + Math.random() * 1000;
-                        await sleep(waitBeforeSubmit);
-                        if (!getAutoStatus()) { stopAutoReport(); return; }
-
-                        const submitBtn = document.querySelector('.report-layout-footer button') || Array.from(document.querySelectorAll('.drc-button, button')).find(el => el.innerText.trim() === '提交');
-                        if (submitBtn) {
-                            await simulateMouseMove(submitBtn);
-                            await sleep(300);
-                            if (!getAutoStatus()) { stopAutoReport(); return; }
-                            if (!isSubmitting) {
-                                isSubmitting = true;
-                                submitBtn.click();
-                                addLog(`<span style="color:#15803d;">✔ 第 ${shot}/7 发成功投送！[${parentText}${childText ? '➔' + childText : ''}]</span>`);
-                                successCount++;
-                                await sleep(2500);
-                                isSubmitting = false;
-                            }
-                        }
-                    } else {
-                        addLog(`<span style="color:#b91c1c;">✘ 一级大类 [${parentText}] 未加载响应</span>`);
-                    }
-
+                addLog(`📡 [${userName}] 第 ${shot}/7 发：探测弹窗加载...`);
+                const ready = await waitForSkeletonToFade(15000);
+                if (!ready) {
+                    addLog(`<span style="color:#d97706;">⚠ 弹窗加载超时，清理强关并跳过本次。</span>`);
                     forceCloseModal();
                     await sleep(1500);
+                    continue;
                 }
 
-                if (!getAutoStatus()) { stopAutoReport(); return; }
+                const [parentText, childText] = shuffledRoutes[(shot - 1) % shuffledRoutes.length];
+                addLog(`⏱ 第 ${shot}/7 发装填：[${parentText}${childText ? ' - ' + childText : ''}]...`);
 
-                if (successCount > 0 && successCount % 2 === 0 && i < targetComments.length - 1) {
-                    const deepWaitTime = Math.round(8000 + Math.random() * 4000);
-                    updateProgress(i + 1, targetComments.length, `<span style="color:#b45309;">💤 避险休眠：海鲜号静默深潜 ${Math.round(deepWaitTime / 1000)} 秒...</span>`);
-                    await sleep(deepWaitTime);
-                } else if (i < targetComments.length - 1) {
-                    const waitTime = Math.round(3000 + Math.random() * 2000);
-                    addLog(`⏱ 规避行为规律分析，散热 ${Math.round(waitTime / 1000)} 秒...`);
-                    await sleep(waitTime);
+                const parentOption = await new Promise((resolve) => {
+                    const startTime = Date.now();
+                    const interval = setInterval(() => {
+                        const found = Array.from(document.querySelectorAll('.report-reason-item-title')).find(el => el.innerText.replace(/\s+/g, '').includes(parentText));
+                        if (found) { clearInterval(interval); resolve(found); }
+                        else if (Date.now() - startTime > 4000) { clearInterval(interval); resolve(null); }
+                    }, 150);
+                });
+
+                if (parentOption) {
+                    await simulateMouseMove(parentOption);
+                    if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
+
+                    dispatchRealClick(parentOption);
+
+                    if (childText && childText.trim() !== "") {
+                        addLog(`📂 大分类已点击，等待子选项动画...`);
+                        await sleep(1500 + Math.random() * 500);
+                        if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
+
+                        let childOption = Array.from(document.querySelectorAll('.report-reason-item-subs-item')).find(el => {
+                            const cleanText = el.innerText.replace(/\s+/g, '');
+                            return cleanText.includes(childText);
+                        });
+
+                        if (!childOption) {
+                            childOption = Array.from(document.querySelectorAll('div, button, span, label, p, li')).find(el => {
+                                const cleanText = el.innerText.replace(/\s+/g, '');
+                                return cleanText.includes(childText) && cleanText.length < 15;
+                            });
+                        }
+
+                        if (childOption) {
+                            await simulateMouseMove(childOption);
+                            await sleep(400);
+                            if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
+
+                            dispatchRealClick(childOption);
+
+                            const innerRadio = childOption.querySelector('input[type="radio"]') || childOption.parentNode.querySelector('input[type="radio"]');
+                            if (innerRadio) {
+                                innerRadio.checked = true;
+                                innerRadio.dispatchEvent(new Event('change', { bubbles: true }));
+                            }
+                        } else {
+                            addLog(`<span style="color:#d97706;">⚠ 子选项 [${childText}] 寻轨失败，强制清场跳过。</span>`);
+                            forceCloseModal();
+                            await sleep(1500);
+                            continue;
+                        }
+                    } else {
+                        addLog(`⚡ 大类 [${parentText}] 无二级子类，直接进入提交状态...`);
+                        await sleep(400);
+                    }
+
+                    const waitBeforeSubmit = 2000 + Math.random() * 1000;
+                    await sleep(waitBeforeSubmit);
+                    if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
+
+                    const submitBtn = document.querySelector('.report-layout-footer button') || Array.from(document.querySelectorAll('.drc-button, button')).find(el => el.innerText.trim() === '提交');
+                    if (submitBtn) {
+                        await simulateMouseMove(submitBtn);
+                        await sleep(300);
+                        if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
+                        if (!isSubmitting) {
+                            isSubmitting = true;
+                            submitBtn.click();
+                            addLog(`<span style="color:#15803d;">✔ 第 ${shot}/7 发成功投送！[${parentText}${childText ? '➔' + childText : ''}]</span>`);
+                            successCount++;
+                            await sleep(2500);
+                            isSubmitting = false;
+                        }
+                    }
+                } else {
+                    addLog(`<span style="color:#b91c1c;">✘ 一级大类 [${parentText}] 未加载响应</span>`);
                 }
+
+                forceCloseModal();
+                await sleep(1500);
             }
 
-            isLoopRunning = false;
-            if (getAutoStatus()) {
-                isNavigating = true;
-                syncButtonAndStatus();
-                await navigateToNextPage();
-            } else {
-                syncButtonAndStatus();
+            if (!getAutoStatus()) { isLoopRunning = false; stopAutoReport(); return; }
+
+            if (successCount > 0 && successCount % 2 === 0 && i < targetComments.length - 1) {
+                const deepWaitTime = Math.round(8000 + Math.random() * 4000);
+                updateProgress(i + 1, targetComments.length, `<span style="color:#b45309;">💤 避险休眠：海鲜号静默深潜 ${Math.round(deepWaitTime / 1000)} 秒...</span>`);
+                await sleep(deepWaitTime);
+            } else if (i < targetComments.length - 1) {
+                const waitTime = Math.round(3000 + Math.random() * 2000);
+                addLog(`⏱ 规避行为规律分析，散热 ${Math.round(waitTime / 1000)} 秒...`);
+                await sleep(waitTime);
             }
-        } catch (err) {
-            console.error('海鲜引擎运行异常:', err);
-            addLog(`<span style="color:#b91c1c;">⚠ 运行异常，准备自动恢复...</span>`);
-        } finally {
-            isSubmitting = false;
-            isLoopRunning = false;
-            syncButtonAndStatus();
         }
+
+        isLoopRunning = false;
+        syncButtonAndStatus();
+        if (getAutoStatus()) navigateToNextPage();
     }
 
     async function navigateToNextPage() {
-        if (!getAutoStatus()) { isNavigating = false; syncButtonAndStatus(); return; }
+        if (!getAutoStatus()) return;
         isLoopRunning = false;
-        isNavigating = true;
-        syncButtonAndStatus();
-
         const paginator = document.getElementById('paginator');
         if (paginator) {
             const nextBtn = paginator.querySelector('.next') || Array.from(paginator.querySelectorAll('a')).find(el => el.innerText.includes('后页'));
-            const href = nextBtn && nextBtn.getAttribute('href');
-            if (nextBtn && href && !nextBtn.classList.contains('disabled')) {
-                const targetUrl = new URL(href, window.location.href).href;
-                addLog(`📄 准备翻往下一页...`);
+            if (nextBtn && nextBtn.getAttribute('href') && !nextBtn.classList.contains('disabled')) {
                 nextBtn.click();
-                setTimeout(() => {
-                    if (getAutoStatus() && window.location.href === currentUrl) {
-                        window.location.href = targetUrl;
-                    }
-                }, 2500);
-                setTimeout(() => {
-                    if (getAutoStatus() && window.location.href === currentUrl) {
-                        isNavigating = false;
-                        ensureLoopAlive();
-                    }
-                }, 8000);
-                return;
+            } else {
+                await handlePaginatorEnd();
             }
+        } else {
+            await handlePaginatorEnd();
         }
-        await handlePaginatorEnd();
     }
 
     async function handlePaginatorEnd() {
-        if (!getAutoStatus()) { isNavigating = false; syncButtonAndStatus(); return; }
-        isNavigating = true;
-        syncButtonAndStatus();
-
+        if (!getAutoStatus()) return;
         const urlParams = new URLSearchParams(window.location.search);
         const curStatus = urlParams.get('status') || 'N';
         const curSort = urlParams.get('sort') || 'new_score';
@@ -756,55 +704,31 @@
         const newUrl = `${window.location.origin}${window.location.pathname}?sort=${nextSort}&status=${nextStatus}`;
         addLog(`🚀 跨海区精准跃迁：[从 ${fromDesc} ➔ 前往 ${toDesc}]`);
         await sleep(2000);
-        if (!getAutoStatus()) {
-            isNavigating = false;
-            stopAutoReport();
-            return;
-        }
         window.location.href = newUrl;
-        setTimeout(() => {
-            if (getAutoStatus() && window.location.href === currentUrl) {
-                window.location.assign(newUrl);
-            }
-        }, 2500);
-        setTimeout(() => {
-            if (getAutoStatus() && window.location.href === currentUrl) {
-                isNavigating = false;
-                ensureLoopAlive();
-            }
-        }, 8000);
     }
 
     function startUrlListener() {
         setInterval(() => {
             if (window.location.href !== currentUrl) {
                 currentUrl = window.location.href;
-                isNavigating = false;
-                isLoopRunning = false;
+                if (getAutoStatus() && !isLoopRunning) { mountRisoPanel(); startAutoReport(); }
             }
-            ensureLoopAlive();
-        }, 1000);
+        }, 500);
     }
 
-    document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) {
-            ensureLoopAlive();
-        }
+    window.addEventListener('load', () => {
+        mountRisoPanel();
+        startUrlListener();
+        if (getAutoStatus() && !isLoopRunning) startAutoReport();
     });
 
     window.addEventListener('pageshow', () => {
-        isNavigating = false;
-        ensureLoopAlive();
+        mountRisoPanel();
+        if (getAutoStatus() && !isLoopRunning) startAutoReport();
     });
 
-    window.addEventListener('load', () => {
-        isNavigating = false;
-        mountRisoPanel();
-        startUrlListener();
-        ensureLoopAlive();
-    });
     setTimeout(() => {
-        isNavigating = false;
-        ensureLoopAlive();
+        mountRisoPanel();
+        if (getAutoStatus() && !isLoopRunning) startAutoReport();
     }, 1500);
 })();
