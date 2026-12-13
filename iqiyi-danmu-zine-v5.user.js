@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         追剧弹幕小刊 V5.15.6 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
+// @name         追剧弹幕小刊 V5.15.7 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
 // @description  Lo-Fi孔版印刷风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与讨论周期调度 + 剧集进度与切集重置 + 安全区防误触点赞 + 面板内嵌错误与堆栈 + 环状日志
 // @match        *://*.iqiyi.com/*
 // @grant        none
@@ -88,8 +88,8 @@
         defaultDiscussionCount: 1,
         defaultLoopIntervalSec: 90,
         writeQuietWindowMs: 4500,
-        maxLikesPerMinute: 100,
-        maxLikesPerEpisode: 2000,
+        maxLikesPerMinute: 60,
+        maxLikesPerEpisode: 3000,
         minFreshSamplesForDiscussion: 2
     };
 
@@ -854,7 +854,7 @@
                 markDanmuBox(el);
                 recordLikeEvent();
                 likeClicks++;
-                if (likeClicks % 10 === 1) pushLog('like', `clicked total=${likeClicks}`);
+                if (likeClicks % 10 === 1) pushLog('like', `clicked total=${likeClicks} ep=${antiRiskState.episodeLikeCount}`);
                 updateCounters();
                 break;
             }
@@ -873,7 +873,7 @@
         <span class="logo" aria-hidden="true">✦</span>
         <div class="heading">
             <span class="title">追剧弹幕小刊</span>
-            <span class="badge-ver">V5.15.6 RISO</span>
+            <span class="badge-ver">V5.15.7 RISO</span>
         </div>
         <button class="icon" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
     </header>
@@ -1059,14 +1059,13 @@
         area('sent-label').textContent = `(${sentHistory.length} 条)`;
     }
 
-    function resetEpisodeState(reason = '') {
+    function resetEpisodeAntiRiskState(reason = '') {
         antiRiskState.episodeLikeCount = 0;
         antiRiskState.likeTimestamps = [];
-        likeClicks = 0;
         attemptedKeys.clear();
+        episodeEndLock = false;
         activeEpisode = 'ep:' + location.pathname;
-        updateCounters();
-        if (reason) pushLog('ep', `reset episode state (${reason})`);
+        if (reason) pushLog('ep', `reset anti-risk state (${reason})`);
     }
 
     function renderDraftQueue() {
@@ -1601,14 +1600,15 @@
     });
 
     // ─── 剧集进度与切集自动恢复监听 ───
-    let lastPathname = location.pathname;
+    let lastEpisodeKey = `${location.pathname}|${document.title}`;
 
     function bindVideoProgressWatch() {
         if (videoWatchTimer) clearInterval(videoWatchTimer);
         videoWatchTimer = setInterval(() => {
-            if (location.pathname !== lastPathname) {
-                lastPathname = location.pathname;
-                resetEpisodeState('pathname-changed');
+            const currentEpisodeKey = `${location.pathname}|${document.title}`;
+            if (currentEpisodeKey !== lastEpisodeKey) {
+                lastEpisodeKey = currentEpisodeKey;
+                resetEpisodeAntiRiskState('episode-changed');
             }
 
             const v = boundPlayer || findPlayer();
@@ -1625,8 +1625,7 @@
                 delayStartTask = setTimeout(() => {
                     delayStartTask = null;
                     const cleanTitle = document.title.replace(/\s+/g, '');
-                    episodeEndLock = false;
-                    resetEpisodeState('episode-auto-next');
+                    resetEpisodeAntiRiskState('episode-auto-next');
                     if (!EPISODE_KEYWORD || cleanTitle.includes(EPISODE_KEYWORD)) {
                         startAll();
                     }
