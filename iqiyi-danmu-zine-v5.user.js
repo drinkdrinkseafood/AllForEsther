@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name         追剧弹幕小刊 V5.15.5 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
-// @description  Lo-Fi孔版印刷风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与大循环调度 + 剧集进度监控 + 安全区防误触点赞 + 面板内嵌错误与堆栈 + 环状日志
+// @name         追剧弹幕小刊 V5.15.6 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
+// @description  Lo-Fi孔版印刷风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与讨论周期调度 + 剧集进度与切集重置 + 安全区防误触点赞 + 面板内嵌错误与堆栈 + 环状日志
 // @match        *://*.iqiyi.com/*
 // @grant        none
 // @run-at       document-idle
@@ -88,7 +88,7 @@
         defaultDiscussionCount: 1,
         defaultLoopIntervalSec: 90,
         writeQuietWindowMs: 4500,
-        maxLikesPerMinute: 60,
+        maxLikesPerMinute: 100,
         maxLikesPerEpisode: 2000,
         minFreshSamplesForDiscussion: 2
     };
@@ -200,10 +200,10 @@
 
     // ─── 本地 WebGPU 模型推理封装 (@mlc-ai/web-llm) + 可选镜像源 + 单句/讨论双 Prompt ───
     const MODEL_IDS = {
-    '1.5B': 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
-    '3B': 'Qwen2.5-3B-Instruct-q4f16_1-MLC',
-    '7B': 'Qwen2.5-7B-Instruct-q4f16_1-MLC'
-};
+        '1.5B': 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+        '3B': 'Qwen2.5-3B-Instruct-q4f16_1-MLC',
+        '7B': 'Qwen2.5-7B-Instruct-q4f16_1-MLC'
+    };
 
     const PROFANITY_REGEX = /(?:我操|卧槽|沃日|尼玛|你妈|妈的|傻逼|煞笔|sb|nmsl|草泥马|操你)/i;
 
@@ -275,13 +275,13 @@
     }
 
     function generationConfig(size = '1.5B', mirrorUrl = '') {
-    const resolvedSize = MODEL_IDS[size] ? size : '1.5B';
-    return {
-        size: resolvedSize,
-        modelId: MODEL_IDS[resolvedSize],
-        mirrorBase: normalizeMirrorBase(mirrorUrl)
-    };
-}
+        const resolvedSize = MODEL_IDS[size] ? size : '1.5B';
+        return {
+            size: resolvedSize,
+            modelId: MODEL_IDS[resolvedSize],
+            mirrorBase: normalizeMirrorBase(mirrorUrl)
+        };
+    }
 
     function createGenerationWorker(cfg) {
         return { cfg };
@@ -873,7 +873,7 @@
         <span class="logo" aria-hidden="true">✦</span>
         <div class="heading">
             <span class="title">追剧弹幕小刊</span>
-            <span class="badge-ver">V5.15.5 RISO</span>
+            <span class="badge-ver">V5.15.6 RISO</span>
         </div>
         <button class="icon" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
     </header>
@@ -966,7 +966,7 @@
             <div data-area="sent-list" style="display:flex;flex-direction:column;gap:6px;max-height:330px;overflow-y:auto;"></div>
         </div>
 
-        <footer>本地 WebGPU · 改写+写讨论+大循环 · 舒心的小海鲜</footer>
+        <footer>本地 WebGPU · 改写+写讨论+讨论周期 · 舒心的小海鲜</footer>
     </div>`;
 
     const dot = q('.dot'), statusEl = area('status'), pipeStatus = area('pipeline-status'), countdownEl = area('countdown');
@@ -1019,7 +1019,6 @@
 
     function getBigLoopIntervalMs() {
         const baseSec = Math.max(15, Math.min(600, Number(loopIntervalInput?.value) || ROLLING.defaultLoopIntervalSec));
-        // 贴近设定值：0~3s 随机抖动 + 10% 概率最多加 10% 呼吸余量（30s 时大致 30s ~ 36s）
         return computePacedIntervalMs(baseSec, 3, 0.10, 0.10);
     }
 
@@ -1058,6 +1057,16 @@
         q('[data-m="likes"]').textContent = likeClicks;
         area('queue-label').textContent = `(${draftQueue.length}/${ROLLING.capacity})`;
         area('sent-label').textContent = `(${sentHistory.length} 条)`;
+    }
+
+    function resetEpisodeState(reason = '') {
+        antiRiskState.episodeLikeCount = 0;
+        antiRiskState.likeTimestamps = [];
+        likeClicks = 0;
+        attemptedKeys.clear();
+        activeEpisode = 'ep:' + location.pathname;
+        updateCounters();
+        if (reason) pushLog('ep', `reset episode state (${reason})`);
     }
 
     function renderDraftQueue() {
@@ -1152,7 +1161,7 @@
         return true;
     }
 
-    // ─── 写讨论与大循环抽离模块 ───
+    // ─── 写讨论与讨论周期抽离模块 ───
     function createDiscussionAndLoopModule(deps) {
         const {
             generateText,
@@ -1509,8 +1518,8 @@
 
         const cfg = generationConfig(size, mirrorVal);
         const needsLlm = Boolean(
-    discussToggle?.checked || area('auto-send-toggle')?.checked
-);
+            discussToggle?.checked || area('auto-send-toggle')?.checked
+        );
         pushLog('startAll', `size=${size} needsLlm=${needsLlm} mirror=${cfg.mirrorBase || '(官方默认)'}`);
 
         const token = ++llmSession.token;
@@ -1524,14 +1533,14 @@
         if (!needsLlm) {
             llmSession.state = 'disabled';
             statusEl.textContent = '运行中 · 仅弹幕/点赞';
-            pipeStatus.textContent = '✎ 未勾选“写讨论”，已跳过本地模型加载（仅执行弹幕与点赞）';
+            pipeStatus.textContent = '✎ 未启用模型依赖任务，已跳过本地模型加载（仅执行点赞）';
             discussionLoop.refreshStatus();
             return;
         }
 
         if (isLlmEngineReady() && llmSession.provider.cfg?.modelId === cfg.modelId && llmSession.provider.cfg?.mirrorBase === cfg.mirrorBase) {
             statusEl.textContent = `运行中 · ${size}`;
-            pipeStatus.textContent = `✎ 本地模型已就绪，继续执行改写 + 写讨论 + 大循环`;
+            pipeStatus.textContent = `✎ 本地模型已就绪，继续执行改写 + 写讨论 + 讨论周期`;
             discussionLoop.refreshStatus();
             return;
         }
@@ -1592,9 +1601,16 @@
     });
 
     // ─── 剧集进度与切集自动恢复监听 ───
+    let lastPathname = location.pathname;
+
     function bindVideoProgressWatch() {
         if (videoWatchTimer) clearInterval(videoWatchTimer);
         videoWatchTimer = setInterval(() => {
+            if (location.pathname !== lastPathname) {
+                lastPathname = location.pathname;
+                resetEpisodeState('pathname-changed');
+            }
+
             const v = boundPlayer || findPlayer();
             if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return;
             const remainSec = v.duration - v.currentTime;
@@ -1610,10 +1626,7 @@
                     delayStartTask = null;
                     const cleanTitle = document.title.replace(/\s+/g, '');
                     episodeEndLock = false;
-                    activeEpisode = 'ep:' + location.pathname;
-                    attemptedKeys.clear();
-                    antiRiskState.episodeLikeCount = 0;
-                    antiRiskState.likeTimestamps = [];
+                    resetEpisodeState('episode-auto-next');
                     if (!EPISODE_KEYWORD || cleanTitle.includes(EPISODE_KEYWORD)) {
                         startAll();
                     }
