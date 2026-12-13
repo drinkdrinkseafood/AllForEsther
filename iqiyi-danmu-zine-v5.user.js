@@ -1505,7 +1505,9 @@
         try { localStorage.setItem('iqiyi_danmu_hf_mirror', mirrorVal); } catch { }
 
         const cfg = generationConfig(size, mirrorVal);
-        const needsLlm = Boolean(discussToggle?.checked);
+        const needsLlm = Boolean(
+    discussToggle?.checked || area('auto-send-toggle')?.checked
+);
         pushLog('startAll', `size=${size} needsLlm=${needsLlm} mirror=${cfg.mirrorBase || '(官方默认)'}`);
 
         const token = ++llmSession.token;
