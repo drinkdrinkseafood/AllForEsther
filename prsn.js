@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.11 Cyber Pop 2000版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.12 Cyber Pop 2000版）
 // @namespace    http://tampermonkey.net/
-// @version      6.9.11
+// @version      6.9.12
 // @description  Cyber Pop 2000 窗口UI；起手先切至【看过-最新】，非手动暂停掉回待机时5秒后原地继续本页，保持【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
@@ -62,6 +62,8 @@
     let lastHighlightedNameEl = null;
     let currentUrl = window.location.href;
     let mouseX = 0, mouseY = 0;
+    let watchdogTimer = null;
+    const pageMountTime = Date.now();
 
     document.addEventListener('mousemove', (e) => {
         mouseX = e.clientX;
@@ -85,6 +87,20 @@
         try { sessionStorage.setItem('db_seafood_bootstrapped', val ? 'true' : 'false'); }
         catch (e) { console.error('存储起手标记失败', e); }
     };
+
+    function getRescueKey() {
+        return `db_seafood_rescued_${window.location.href}`;
+    }
+
+    function hasRescuedCurrentUrl() {
+        try { return sessionStorage.getItem(getRescueKey()) === 'true'; }
+        catch (e) { return false; }
+    }
+
+    function markRescuedCurrentUrl() {
+        try { sessionStorage.setItem(getRescueKey(), 'true'); }
+        catch (e) { console.error('存储救援标记失败', e); }
+    }
 
     function getZoneLabel() {
         const urlParams = new URLSearchParams(window.location.search);
@@ -350,7 +366,7 @@
                 <header>
                     <div class="heading">
                         <span class="title">★ 海鲜号低分清理</span>
-                        <span class="badge-ver">V6.9.11</span>
+                        <span class="badge-ver">V6.9.12</span>
                     </div>
                     <div class="win-controls">
                         <button class="win-btn" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
@@ -749,20 +765,34 @@
         window.location.href = newUrl;
     }
 
-    function startUrlListener() {
-        setInterval(() => {
+    function startWatchdogListener() {
+        if (watchdogTimer) return;
+        watchdogTimer = setInterval(() => {
             if (window.location.href !== currentUrl) {
                 currentUrl = window.location.href;
                 if (getAutoStatus() && !isLoopRunning && !isRecovering) {
                     mountRisoPanel();
                     startAutoReport();
                 }
-            } else if (getAutoStatus() && !isLoopRunning && !isRecovering) {
+                return;
+            }
+
+            if (getAutoStatus() && !isLoopRunning && !isRecovering) {
                 mountRisoPanel();
+                // 进入新页面超过 6 秒仍停留在待机且未拉起，尝试安全重载一次（每 URL 仅限 1 次）
+                if (Date.now() - pageMountTime > 6000 && !hasRescuedCurrentUrl()) {
+                    markRescuedCurrentUrl();
+                    addLog(`<span style="color:#b45309;">♻ 新页接管超时，执行一次安全重载恢复...</span>`);
+                    window.location.reload();
+                    return;
+                }
                 scheduleStandbyResume();
             }
         }, 1000);
     }
+
+    mountRisoPanel();
+    startWatchdogListener();
 
     document.addEventListener('DOMContentLoaded', () => {
         ensurePageTakeover('DOMContentLoaded');
@@ -770,7 +800,6 @@
 
     window.addEventListener('load', () => {
         ensurePageTakeover('load');
-        startUrlListener();
     });
 
     window.addEventListener('pageshow', () => {
