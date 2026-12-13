@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.10 Cyber Pop 2000版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.11 Cyber Pop 2000版）
 // @namespace    http://tampermonkey.net/
-// @version      6.9.10
+// @version      6.9.11
 // @description  Cyber Pop 2000 窗口UI；起手先切至【看过-最新】，非手动暂停掉回待机时5秒后原地继续本页，保持【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
@@ -196,6 +196,17 @@
         }
     }
 
+    function ensurePageTakeover(trigger = 'takeover') {
+        currentUrl = window.location.href;
+        mountRisoPanel();
+        if (getAutoStatus() && !isLoopRunning && !isRecovering) {
+            console.log(`🔄 触发新页接管 (${trigger})`);
+            startAutoReport();
+        } else {
+            syncButtonAndStatus();
+        }
+    }
+
     function mountRisoPanel() {
         if (document.getElementById('seafood-riso-host')) return;
         const host = document.createElement('div');
@@ -336,7 +347,7 @@
                 <header>
                     <div class="heading">
                         <span class="title">★ 海鲜号低分清理</span>
-                        <span class="badge-ver">V6.9.10</span>
+                        <span class="badge-ver">V6.9.11</span>
                     </div>
                     <div class="win-controls">
                         <button class="win-btn" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
@@ -749,22 +760,32 @@
         }, 1000);
     }
 
+    document.addEventListener('DOMContentLoaded', () => {
+        ensurePageTakeover('DOMContentLoaded');
+    });
+
     window.addEventListener('load', () => {
-        currentUrl = window.location.href;
-        mountRisoPanel();
+        ensurePageTakeover('load');
         startUrlListener();
-        if (getAutoStatus() && !isLoopRunning) startAutoReport();
     });
 
     window.addEventListener('pageshow', () => {
-        currentUrl = window.location.href;
-        mountRisoPanel();
-        if (getAutoStatus() && !isLoopRunning) startAutoReport();
+        ensurePageTakeover('pageshow');
     });
 
-    setTimeout(() => {
-        currentUrl = window.location.href;
-        mountRisoPanel();
-        if (getAutoStatus() && !isLoopRunning) startAutoReport();
-    }, 1500);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            ensurePageTakeover('visibilitychange');
+        }
+    });
+
+    window.addEventListener('focus', () => {
+        ensurePageTakeover('focus');
+    });
+
+    [800, 1500, 3000].forEach((delay) => {
+        setTimeout(() => {
+            ensurePageTakeover(`timer-${delay}ms`);
+        }, delay);
+    });
 })();
