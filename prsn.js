@@ -199,8 +199,11 @@
     function ensurePageTakeover(trigger = 'takeover') {
         currentUrl = window.location.href;
         mountRisoPanel();
-        if (getAutoStatus() && !isLoopRunning && !isRecovering) {
-            console.log(`🔄 触发新页接管 (${trigger})`);
+        const auto = getAutoStatus();
+        const diagMsg = `🛰 接管探测 [${trigger}]: auto=${auto}, loop=${isLoopRunning}, recov=${isRecovering}, ready=${document.readyState}, q=${window.location.search || '(none)'}`;
+        console.log(diagMsg);
+        if (auto && !isLoopRunning && !isRecovering) {
+            addLog(`<span style="color:#0369a1;">${diagMsg}</span>`);
             startAutoReport();
         } else {
             syncButtonAndStatus();
@@ -517,6 +520,7 @@
         isRecovering = false;
         setAutoStatus('true');
         syncButtonAndStatus();
+        addLog(`<span style="color:#0f766e;">▶ 正式拉起 startAutoReport: ${window.location.search || '(none)'}</span>`);
 
         // 🎯 起手先切往【看过-最新】（仅当本轮尚未起手跳转时）
         const urlParams = new URLSearchParams(window.location.search);
