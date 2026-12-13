@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.7 Cyber Pop 2000版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.9 Cyber Pop 2000版）
 // @namespace    http://tampermonkey.net/
-// @version      6.9.7
-// @description  Cyber Pop 2000 窗口UI；起手先切至【看过-最新】，保持单例排他锁与【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
+// @version      6.9.9
+// @description  Cyber Pop 2000 窗口UI；起手先切至【看过-最新】，非手动暂停掉回待机时5秒后原地继续本页，保持【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @match        *://movie.douban.com/subject/37069655/comments*
@@ -58,6 +58,7 @@
     let uiRoot, panel, dotEl, statusText, noticeEl, logArea;
     let isSubmitting = false;
     let isLoopRunning = false;
+    let isRecovering = false;
     let lastHighlightedNameEl = null;
     let currentUrl = window.location.href;
     let mouseX = 0, mouseY = 0;
@@ -154,7 +155,7 @@
 
     function syncButtonAndStatus() {
         if (!uiRoot) return;
-        const running = getAutoStatus() && isLoopRunning;
+        const running = getAutoStatus() && (isLoopRunning || isRecovering);
         const startBtn = uiRoot.querySelector('[data-a="start"]');
         const stopBtn = uiRoot.querySelector('[data-a="stop"]');
         const labelEl = uiRoot.querySelector('[data-area="sys-label"]');
@@ -172,7 +173,26 @@
             labelEl.textContent = running ? 'SYSTEM ONLINE' : 'SYSTEM STANDBY';
         }
         if (statusText) {
-            statusText.textContent = running ? `系统运行中 · ${getZoneLabel()}` : '系统待机中';
+            if (isRecovering) {
+                statusText.textContent = `5秒后继续本页 · ${getZoneLabel()}`;
+            } else {
+                statusText.textContent = running ? `系统运行中 · ${getZoneLabel()}` : '系统待机中';
+            }
+        }
+    }
+
+    async function scheduleStandbyResume() {
+        if (!getAutoStatus() || isLoopRunning || isRecovering) return;
+        isRecovering = true;
+        setBootstrapped(true);
+        syncButtonAndStatus();
+        addLog(`⏳ 检测到待机暂停，5秒后继续当前页...`);
+        await sleep(5000);
+        isRecovering = false;
+        if (getAutoStatus() && !isLoopRunning) {
+            startAutoReport();
+        } else {
+            syncButtonAndStatus();
         }
     }
 
@@ -315,8 +335,8 @@
             <div class="win">
                 <header>
                     <div class="heading">
-                        <span class="title">★ SEAFOOD.EXE</span>
-                        <span class="badge-ver">V6.9.7</span>
+                        <span class="title">★ 海鲜号低分清理</span>
+                        <span class="badge-ver">V6.9.9</span>
                     </div>
                     <div class="win-controls">
                         <button class="win-btn" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
@@ -463,6 +483,7 @@
         localStorage.removeItem('db_auto_report_refreshed');
         isSubmitting = false;
         isLoopRunning = false;
+        isRecovering = false;
         if (lastHighlightedNameEl) lastHighlightedNameEl.style.cssText = '';
         if (noticeEl) noticeEl.innerHTML = `<span style="color:#b91c1c;font-weight:700;">⏹ 已停止扫描并释放锁</span>`;
         addLog(`<span style="color:#b91c1c;"><b>🚨 已停止当前扫描任务</b></span>`);
@@ -477,6 +498,7 @@
         }
 
         isLoopRunning = true;
+        isRecovering = false;
         setAutoStatus('true');
         syncButtonAndStatus();
 
@@ -711,9 +733,15 @@
         setInterval(() => {
             if (window.location.href !== currentUrl) {
                 currentUrl = window.location.href;
-                if (getAutoStatus() && !isLoopRunning) { mountRisoPanel(); startAutoReport(); }
+                if (getAutoStatus() && !isLoopRunning && !isRecovering) {
+                    mountRisoPanel();
+                    startAutoReport();
+                }
+            } else if (getAutoStatus() && !isLoopRunning && !isRecovering) {
+                mountRisoPanel();
+                scheduleStandbyResume();
             }
-        }, 500);
+        }, 1000);
     }
 
     window.addEventListener('load', () => {
