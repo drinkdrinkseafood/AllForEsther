@@ -121,10 +121,12 @@
         antiRiskState.episodeLikeCount++;
     }
 
-    function computePacedIntervalMs(baseSec, jitterMaxSec = ROLLING.jitterMaxSec) {
+    function computePacedIntervalMs(baseSec, jitterMaxSec = ROLLING.jitterMaxSec, breathChance = 0.22, breathMaxRatio = 0.5) {
         const safeBase = Math.max(5, Math.min(600, Number(baseSec) || 25));
-        const jitterSec = Math.random() * Math.max(1, jitterMaxSec);
-        const longBreathBoost = Math.random() < 0.22 ? safeBase * (0.25 + Math.random() * 0.25) : 0;
+        const jitterSec = Math.random() * Math.max(0, jitterMaxSec);
+        const longBreathBoost = Math.random() < breathChance
+            ? safeBase * (0.1 + Math.random() * Math.max(0, breathMaxRatio - 0.1))
+            : 0;
         return Math.round((safeBase + jitterSec + longBreathBoost) * 1000);
     }
 
@@ -927,7 +929,7 @@
             </div>
 
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:11px;font-weight:700;color:#44403c;">
-                <span>大循环周期：<input type="number" data-area="loop-interval-input" min="15" max="600" step="5" value="${savedLoopInterval}" style="width:52px;"> s</span>
+                <span>讨论周期：<input type="number" data-area="loop-interval-input" min="15" max="600" step="5" value="${savedLoopInterval}" style="width:52px;"> s</span>
                 <button data-a="run-discuss-now" style="padding:2px 8px;font-size:11px;">立即写1条讨论</button>
             </div>
 
@@ -1017,7 +1019,8 @@
 
     function getBigLoopIntervalMs() {
         const baseSec = Math.max(15, Math.min(600, Number(loopIntervalInput?.value) || ROLLING.defaultLoopIntervalSec));
-        return computePacedIntervalMs(baseSec, ROLLING.jitterMaxSec + 3);
+        // 贴近设定值：0~3s 随机抖动 + 10% 概率最多加 10% 呼吸余量（30s 时大致 30s ~ 36s）
+        return computePacedIntervalMs(baseSec, 3, 0.10, 0.10);
     }
 
     intervalInput.addEventListener('change', () => {
