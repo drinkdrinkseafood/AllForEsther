@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name         追剧弹幕小刊 V5.15.7 (Risograph印刷风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
-// @description  Lo-Fi孔版印刷风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与讨论周期调度 + 剧集进度与切集重置 + 安全区防误触点赞 + 面板内嵌错误与堆栈 + 环状日志
+// @name         海鲜号弹幕永动机 V5.15.8 (Cyber Pop 2000风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
+// @description  Cyber Pop 2000 窗口风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与讨论周期调度 + 剧集进度与切集重置 + 安全区防误触点赞 + 面板内嵌错误与堆栈 + 环状日志
 // @match        *://*.iqiyi.com/*
 // @grant        none
 // @run-at       document-idle
@@ -460,122 +460,199 @@
         return { ok: true, drafts: [{ text: t, source: ctx.sourceRow }] };
     }
 
-    // ─── Lo-Fi 印刷风 (Zine / Risograph) Shadow DOM 悬浮面板 ───
+    // ─── Cyber Pop 2000 窗口风 Shadow DOM 悬浮面板 ───
     const host = document.createElement('div');
     host.id = 'ai-danmu-zine-host';
     host.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:2147483647;';
     document.body.appendChild(host);
     const ui = host.attachShadow({ mode: 'open' });
+    const segHtml = Array.from({ length: 14 }, () => `<span class="seg"></span>`).join('');
     ui.innerHTML = `
     <style>
-        *{box-sizing:border-box;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+        *{box-sizing:border-box;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",monospace,sans-serif;}
         .panel{
-            position:fixed;right:20px;bottom:20px;width:376px;
-            background-color:#f4efe6;
-            background-image:radial-gradient(rgba(26,25,23,0.075) 1px, transparent 0);
-            background-size:10px 10px;
-            color:#1a1917;
-            border:2px solid #1a1917;
-            border-radius:4px;
-            box-shadow:5px 5px 0px #1a1917;
+            position:fixed;right:20px;bottom:20px;width:382px;
+            background-color:#20D9E4;
+            background-image:
+                linear-gradient(to right, rgba(255, 244, 223, 0.28) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 244, 223, 0.28) 1px, transparent 1px);
+            background-size:16px 16px;
+            color:#293642;
+            border:2.5px solid #293642;
+            border-radius:6px;
+            padding:10px;
+            box-shadow:5px 5px 0px #293642;
+            font-size:12px;
+        }
+        .win{
+            background:#FFF4DF;
+            border:2.5px solid #293642;
+            box-shadow:4px 4px 0px #293642;
             overflow:hidden;
-            font-size:12.5px;
         }
         header{
-            display:flex;align-items:center;gap:8px;padding:9px 12px;
-            background:#ff4d6d;
-            color:#fffdf9;
-            border-bottom:2px solid #1a1917;
+            display:flex;align-items:center;justify-content:space-between;gap:8px;
+            padding:6px 9px;
+            background-color:#FFCF42;
+            background-image:radial-gradient(rgba(41, 54, 66, 0.16) 1px, transparent 0);
+            background-size:5px 5px;
+            color:#293642;
+            border-bottom:2.5px solid #293642;
             cursor:move;user-select:none;
         }
-        .logo{font-size:15px;text-shadow:1.5px 1.5px 0 #1a1917;}
-        .heading{flex:1;min-width:0;display:flex;align-items:center;gap:6px;}
-        .title{font-weight:900;font-size:13.5px;letter-spacing:0.03em;text-shadow:1.5px 1.5px 0 #1a1917;}
-        .badge-ver{background:#1a1917;color:#f4efe6;font-size:10px;padding:1px 5px;border-radius:2px;font-family:monospace;font-weight:700;}
-        .body{padding:11px 12px;}
-        .status-strip{
-            display:flex;align-items:center;justify-content:space-between;gap:6px;
-            background:#fffdf9;border:1.5px solid #1a1917;padding:6px 9px;
-            box-shadow:2px 2px 0 #1a1917;margin-bottom:9px;font-size:11.5px;
+        .heading{display:flex;align-items:center;gap:6px;min-width:0;}
+        .title{font-weight:900;font-size:13px;letter-spacing:0.03em;white-space:nowrap;}
+        .badge-ver{
+            background:#293642;color:#FFF4DF;
+            font-family:monospace;font-size:10px;font-weight:800;padding:1px 5px;
         }
-        .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#a8a29e;border:1.5px solid #1a1917;flex:none;}
+        .win-controls{display:flex;align-items:center;gap:4px;flex:none;}
+        .win-btn{
+            width:18px;height:18px;padding:0;
+            display:inline-flex;align-items:center;justify-content:center;
+            background:#FFF4DF;border:2px solid #293642;border-radius:0;
+            font-size:11px;font-weight:900;line-height:1;color:#293642;cursor:pointer;
+        }
+        .win-btn:hover{background:#FF94CE;}
+        .body{padding:9px;}
+        .top-grid{
+            display:grid;grid-template-columns:1.35fr 1fr;gap:8px;
+            margin-bottom:8px;
+        }
+        .status-box{
+            background:#D8FBFB;border:2px solid #293642;padding:6px 8px;
+            display:flex;flex-direction:column;justify-content:space-between;min-width:0;
+        }
+        .sys-head{
+            display:flex;align-items:center;gap:5px;
+            font-size:10px;font-weight:900;letter-spacing:0.04em;color:#293642;
+            margin-bottom:3px;
+        }
+        .dot{
+            display:inline-block;width:8px;height:8px;
+            background:#94a3b8;border:1.5px solid #293642;flex:none;
+        }
         .dot.active{background:#16a34a;}
-        .nums{font-family:monospace;font-weight:700;font-size:10.5px;color:#1d4ed8;flex:none;}
-        .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:9px;}
+        .status-main{
+            font-weight:900;font-size:12.5px;color:#293642;
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+        }
+        .prog-box{
+            background:#FF94CE;border:2px solid #293642;padding:5px 8px;
+            display:flex;flex-direction:column;justify-content:space-between;
+        }
+        .prog-label{
+            font-size:9.5px;font-weight:900;letter-spacing:0.05em;color:#293642;
+        }
+        .counter{
+            font-family:monospace;font-weight:900;font-size:13.5px;color:#293642;
+            line-height:1.15;margin-top:2px;
+        }
+        .seg-bar{
+            display:grid;grid-template-columns:repeat(14,1fr);gap:3px;
+            margin-bottom:8px;
+        }
+        .seg{
+            height:7px;background:#FFFDF7;border:1.5px solid #293642;
+        }
+        .seg.on{background:#20D9E4;}
+        .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px;}
         .tabs button{
-            padding:6px;text-align:center;font-weight:800;font-size:12px;
-            border:1.5px solid #1a1917;border-radius:3px;background:#e8e0d2;color:#57534e;cursor:pointer;
+            padding:5px;text-align:center;font-weight:900;font-size:11.5px;
+            border:2px solid #293642;border-radius:0;background:#FFFDF7;color:#293642;cursor:pointer;
         }
         .tabs button[aria-selected="true"]{
-            background:#1d4ed8;color:#fffdf9;box-shadow:2px 2px 0 #1a1917;
+            background:#20D9E4;box-shadow:2px 2px 0 #293642;
         }
         button,select,input[type="number"],input[type="text"]{
-            border:1.5px solid #1a1917;border-radius:3px;padding:5px 8px;
-            font-size:12px;font-weight:700;background:#fffdf9;color:#1a1917;cursor:pointer;
+            border:2px solid #293642;border-radius:0;padding:4px 7px;
+            font-size:11.5px;font-weight:800;background:#FFFDF7;color:#293642;cursor:pointer;
         }
         input[type="number"]{
-            cursor:text;padding:2px 4px;width:44px;text-align:center;font-family:monospace;font-size:11.5px;
+            cursor:text;padding:2px 3px;width:42px;text-align:center;font-family:monospace;font-size:11px;
         }
         input[type="text"]{
-            cursor:text;padding:4px 7px;width:100%;font-family:monospace;font-size:11px;font-weight:600;
+            cursor:text;padding:4px 7px;width:100%;font-family:monospace;font-size:10.5px;font-weight:700;
         }
-        button:hover:not(:disabled),select:hover:not(:disabled){background:#f5efe4;}
-        button:active:not(:disabled){transform:translate(1px,1px);}
-        button:disabled,select:disabled,input:disabled{opacity:0.45;cursor:not-allowed;}
-        button.primary{background:#ff4d6d;color:#fffdf9;box-shadow:2px 2px 0 #1a1917;}
-        button.primary:hover:not(:disabled){background:#f43f5e;}
-        button.icon{padding:1px 7px;font-size:14px;line-height:1.2;box-shadow:1.5px 1.5px 0 #1a1917;}
+        button:hover:not(:disabled),select:hover:not(:disabled){filter:brightness(0.97);}
+        button:active:not(:disabled){transform:translate(1.5px,1.5px);}
+        button:disabled,select:disabled,input:disabled{opacity:0.48;cursor:not-allowed;}
+        button.act-btn{
+            box-shadow:2.5px 2.5px 0px #293642;
+            white-space:nowrap;
+        }
+        button.act-btn:active:not(:disabled){box-shadow:1px 1px 0px #293642;}
+        button.start-btn{background:#FF94CE;}
+        button.stop-btn{background:#FFCF42;}
         .coupon{
             display:flex;justify-content:space-between;align-items:center;gap:6px;
-            border:1.5px dashed #1a1917;background:#ede6d8;padding:6px 8px;
-            margin-bottom:8px;font-size:11.5px;font-weight:700;
+            border:2px dashed #293642;background:#FFFDF7;padding:5px 7px;
+            margin-bottom:7px;font-size:11px;font-weight:800;
+        }
+        .countdown-pill{
+            background:#FFCF42;border:1.5px solid #293642;padding:1px 5px;
+            font-family:monospace;font-weight:900;color:#293642;white-space:nowrap;
         }
         .discuss-bar{
             display:flex;align-items:center;justify-content:space-between;gap:6px;
-            border:1.5px solid #1a1917;background:#fffdf9;padding:5px 8px;
-            margin-bottom:8px;font-size:11px;font-weight:700;color:#1f2937;
+            border:2px solid #293642;background:#D8FBFB;padding:4px 7px;
+            margin-bottom:7px;font-size:11px;font-weight:800;color:#293642;
         }
         .discuss-status{
-            color:#0f766e;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+            color:#0f766e;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
         }
         .notice{
-            background:rgba(29,78,216,0.08);border:1.5px solid #1d4ed8;color:#1e3a8a;
-            padding:6px 9px;font-size:11.5px;font-weight:600;margin-bottom:7px;line-height:1.4;
+            background:#FFFDF7;border:2px solid #293642;color:#293642;
+            padding:5px 8px;font-size:11px;font-weight:700;margin-bottom:8px;line-height:1.38;
         }
         .diag-wrap{
-            border:1.5px solid #991b1b;background:#fef2f2;color:#7f1d1d;
-            border-radius:3px;padding:6px 8px;margin-bottom:9px;
+            border:2px solid #991b1b;background:#fef2f2;color:#7f1d1d;
+            padding:6px 8px;margin-bottom:8px;
         }
         .diag-head{
             display:flex;align-items:center;justify-content:space-between;gap:6px;
-            font-size:11px;font-weight:800;margin-bottom:4px;
+            font-size:11px;font-weight:900;margin-bottom:4px;
         }
         .diag-pre{
             margin:0;white-space:pre-wrap;word-break:break-all;
             font-family:monospace;font-size:10px;line-height:1.35;
-            max-height:130px;overflow-y:auto;background:#fffdf9;
-            border:1px solid #fecaca;padding:5px 6px;border-radius:2px;color:#1f2937;
+            max-height:130px;overflow-y:auto;background:#FFFDF7;
+            border:1.5px solid #fecaca;padding:5px 6px;color:#1f2937;
         }
-        .label{
-            display:flex;justify-content:space-between;align-items:center;
-            font-weight:800;font-size:11.5px;margin-bottom:6px;color:#1a1917;
+        .log-frame{
+            border:2px solid #293642;background:#D8FBFB;overflow:hidden;
+        }
+        .log-bar{
+            display:flex;align-items:center;justify-content:space-between;
+            background:#20D9E4;border-bottom:2px solid #293642;
+            padding:3px 7px;font-size:10px;font-weight:900;color:#293642;
+        }
+        .log-wrap{
+            background:#E8FDFD;padding:6px 7px;max-height:185px;overflow-y:auto;
+            display:flex;flex-direction:column;gap:6px;
         }
         .raw-item{
-            background:#fffdf9;border:1.5px solid #1a1917;padding:8px 9px;
-            box-shadow:3px 3px 0 #ff4d6d;
+            background:#FFFDF7;border:2px solid #293642;padding:6px 8px;
+            box-shadow:2px 2px 0 #FF94CE;
         }
         .history-item{
-            background:#fffdf9;border:1.5px solid #1a1917;padding:7px 9px;
-            box-shadow:2px 2px 0 #1d4ed8;
+            background:#FFFDF7;border:2px solid #293642;padding:6px 8px;
+            box-shadow:2px 2px 0 #293642;
         }
         .orig{
-            margin-top:5px;padding-top:4px;border-top:1px dashed #a8a29e;
-            font-size:11px;color:#57534e;line-height:1.35;
+            margin-top:4px;padding-top:4px;border-top:1.5px dashed #293642;
+            font-size:10.5px;color:#475569;line-height:1.35;
         }
-        .muted{color:#78716c;font-size:11.5px;}
-        footer{margin-top:9px;text-align:center;font-size:10.5px;color:#78716c;font-weight:600;}
+        .muted{color:#475569;font-size:11px;font-weight:700;}
+        .footer-bar{
+            display:flex;align-items:center;justify-content:space-between;
+            margin-top:7px;padding-top:5px;border-top:1.5px dashed #293642;
+            font-size:10px;font-weight:900;color:#293642;
+        }
     </style>
-    <div class="panel"><div class="shell"></div></div>`;
+    <div class="panel">
+        <div class="win"><div class="shell"></div></div>
+    </div>`;
 
     const panel = ui.querySelector('.panel');
     const q = sel => ui.querySelector(sel);
@@ -780,7 +857,7 @@
     function markDanmuBox(el, life = 300) {
         const r = el.getBoundingClientRect();
         const m = document.createElement('div');
-        m.style.cssText = `position:fixed;pointer-events:none;z-index:2147483645;border:2px solid #ff4d6d;background:rgba(255,77,109,0.16);box-sizing:border-box;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:2px;`;
+        m.style.cssText = `position:fixed;pointer-events:none;z-index:2147483645;border:2px solid #20D9E4;background:rgba(32,217,228,0.18);box-sizing:border-box;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:0px;`;
         document.body.appendChild(m);
         setTimeout(() => m.remove(), life);
     }
@@ -861,7 +938,7 @@
         }
     }
 
-    // ─── 3. Lo-Fi 印刷风双标签页 UI ───
+    // ─── 3. Cyber Pop 2000 窗口风双标签页 UI ───
     const savedInterval = Math.max(5, Math.min(300, Number(localStorage.getItem('iqiyi_danmu_interval_sec')) || ROLLING.defaultIntervalSec));
     const savedLoopInterval = Math.max(15, Math.min(600, Number(localStorage.getItem('iqiyi_loop_interval_sec')) || ROLLING.defaultLoopIntervalSec));
     const savedMirror = localStorage.getItem('iqiyi_danmu_hf_mirror') || '';
@@ -870,23 +947,32 @@
     const shell = q('.shell');
     shell.innerHTML = `
     <header>
-        <span class="logo" aria-hidden="true">✦</span>
         <div class="heading">
-            <span class="title">追剧弹幕小刊</span>
-            <span class="badge-ver">V5.15.7 RISO</span>
+            <span class="title">★ 海鲜号弹幕永动机</span>
+            <span class="badge-ver">V5.15.8</span>
         </div>
-        <button class="icon" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
+        <div class="win-controls">
+            <button class="win-btn" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
+            <button class="win-btn" data-a="box" aria-label="展开列表">□</button>
+            <button class="win-btn" data-a="close-min" aria-label="折叠">×</button>
+        </div>
     </header>
     <div class="body" data-area="body">
-        <div class="status-strip">
-            <div style="display:flex;align-items:center;min-width:0;">
-                <span class="dot"></span>
-                <b data-area="status" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">待机中</b>
+        <div class="top-grid">
+            <div class="status-box">
+                <div class="sys-head">
+                    <span class="dot"></span>
+                    <span data-area="sys-label">SYSTEM STANDBY</span>
+                </div>
+                <div class="status-main" data-area="status">待机中</div>
             </div>
-            <div class="nums">
-                池<span data-m="context">0</span> · 热备<span data-m="queue">0</span> · 讨<span data-m="discuss">0</span> · 已发<span data-m="sent">0</span> · 赞<span data-m="likes">0</span>
+            <div class="prog-box">
+                <div class="prog-label">EPISODE LIKES</div>
+                <div class="counter" data-area="ep-like-counter">0 / ${ROLLING.maxLikesPerEpisode}</div>
             </div>
         </div>
+
+        <div class="seg-bar" data-area="seg-bar">${segHtml}</div>
 
         <div class="tabs" role="tablist">
             <button data-tab="live" role="tab" aria-selected="true">实时创作台</button>
@@ -894,51 +980,51 @@
         </div>
 
         <div data-view="live" role="tabpanel">
-            <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
-                <select data-area="llm-model" style="flex:1;">
+            <div style="display:flex;gap:5px;align-items:center;margin-bottom:6px;">
+                <select data-area="llm-model" style="flex:1;min-width:0;">
                     <option value="1.5B" selected>Qwen2.5-1.5B (1.6G)</option>
                     <option value="3B">Qwen2.5-3B (2.4G)</option>
                     <option value="7B">Qwen2.5-7B (5.0G)</option>
                 </select>
-                <button class="primary" data-a="start-all" style="flex:1.15;">▶ 启动流水线</button>
-                <button data-a="stop-all" disabled>停止</button>
+                <button class="act-btn start-btn" data-a="start-all">▶ START</button>
+                <button class="act-btn stop-btn" data-a="stop-all" disabled>II 暂停</button>
             </div>
 
-            <div style="margin-bottom:8px;">
+            <div style="margin-bottom:7px;">
                 <input type="text" data-area="hf-mirror-input" value="${savedMirror.replace(/"/g, '&quot;')}" placeholder="HF 镜像地址（留空走官方，如 https://hf-mirror.com）">
             </div>
 
             <div class="coupon">
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <label style="display:flex;align-items:center;gap:3px;cursor:pointer;">
-                        <input type="checkbox" data-area="auto-send-toggle" checked style="accent-color:#ff4d6d;">
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                    <label style="display:flex;align-items:center;gap:2px;cursor:pointer;">
+                        <input type="checkbox" data-area="auto-send-toggle" checked style="accent-color:#FF94CE;">
                         每
                     </label>
                     <input type="number" data-area="send-interval-input" min="5" max="300" step="1" value="${savedInterval}" title="基础发送间隔(秒)，每次额外加0~4秒随机抖动">
                     <span>s发弹幕</span>
-                    <label style="display:flex;align-items:center;gap:3px;cursor:pointer;margin-left:2px;">
-                        <input type="checkbox" data-area="auto-discuss-toggle" ${savedDiscussOn ? 'checked' : ''} style="accent-color:#0f766e;">
+                    <label style="display:flex;align-items:center;gap:2px;cursor:pointer;margin-left:2px;">
+                        <input type="checkbox" data-area="auto-discuss-toggle" ${savedDiscussOn ? 'checked' : ''} style="accent-color:#20D9E4;">
                         写讨论
                     </label>
-                    <label style="display:flex;align-items:center;gap:3px;cursor:pointer;margin-left:2px;">
-                        <input type="checkbox" data-area="auto-like-toggle" checked style="accent-color:#1d4ed8;">
+                    <label style="display:flex;align-items:center;gap:2px;cursor:pointer;margin-left:2px;">
+                        <input type="checkbox" data-area="auto-like-toggle" checked style="accent-color:#FFCF42;">
                         点赞
                     </label>
                 </div>
-                <span data-area="countdown" style="color:#ff4d6d;font-weight:800;white-space:nowrap;">等待启动</span>
+                <span class="countdown-pill" data-area="countdown">等待启动</span>
             </div>
 
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:11px;font-weight:700;color:#44403c;">
-                <span>讨论周期：<input type="number" data-area="loop-interval-input" min="15" max="600" step="5" value="${savedLoopInterval}" style="width:52px;"> s</span>
-                <button data-a="run-discuss-now" style="padding:2px 8px;font-size:11px;">立即写1条讨论</button>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:11px;font-weight:800;color:#293642;">
+                <span>讨论周期：<input type="number" data-area="loop-interval-input" min="15" max="600" step="5" value="${savedLoopInterval}" style="width:48px;"> s</span>
+                <button data-a="run-discuss-now" style="padding:2px 8px;font-size:10.5px;background:#FFCF42;box-shadow:1.5px 1.5px 0 #293642;">立即写1条讨论</button>
             </div>
 
             <div class="discuss-bar">
-                <span>讨论状态：</span>
-                <span class="discuss-status" data-area="discuss-status">待机中（已写 0 条）</span>
+                <span class="discuss-status" data-area="discuss-status">讨论状态：已写 0 条 · 待机中</span>
+                <span>◇ ◇</span>
             </div>
 
-            <div class="notice" data-area="pipeline-status">✎ 点击「启动流水线」：勾选“写讨论”时加载本地 WebGPU 模型，不勾则仅跑弹幕与点赞。</div>
+            <div class="notice" data-area="pipeline-status">✎ 点击「▶ START」：勾选“写讨论”或发弹幕时加载本地 WebGPU 模型，不勾则仅跑点赞。</div>
 
             <div class="diag-wrap" data-area="diag-box" hidden>
                 <div class="diag-head">
@@ -951,25 +1037,33 @@
                 <pre class="diag-pre" data-area="diag-pre"></pre>
             </div>
 
-            <div class="label">
-                <span>当前热备弹幕 <small data-area="queue-label">(0/1)</small></span>
-                <button data-a="clear-queue" style="padding:1px 7px;font-size:11px;">清空</button>
+            <div class="log-frame">
+                <div class="log-bar">
+                    <span>▣ 当前热备弹幕 <small data-area="queue-label">(0/1)</small></span>
+                    <button data-a="clear-queue" style="padding:0px 6px;font-size:10px;background:#FFFDF7;border:1.5px solid #293642;">清空</button>
+                </div>
+                <div class="log-wrap" data-area="draft-list"></div>
             </div>
-            <div data-area="draft-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
         </div>
 
         <div data-view="history" role="tabpanel" hidden>
-            <div class="label">
-                <span>已发送弹幕档案 <small data-area="sent-label">(0 条)</small></span>
-                <button data-a="clear-sent" style="padding:1px 7px;font-size:11px;">清空记录</button>
+            <div class="log-frame">
+                <div class="log-bar">
+                    <span>▣ 已发送弹幕档案 <small data-area="sent-label">(0 条)</small></span>
+                    <button data-a="clear-sent" style="padding:0px 6px;font-size:10px;background:#FFFDF7;border:1.5px solid #293642;">清空记录</button>
+                </div>
+                <div class="log-wrap" data-area="sent-list" style="max-height:280px;"></div>
             </div>
-            <div data-area="sent-list" style="display:flex;flex-direction:column;gap:6px;max-height:330px;overflow-y:auto;"></div>
         </div>
 
-        <footer>本地 WebGPU · 改写+写讨论+讨论周期 · 舒心的小海鲜</footer>
+        <div class="footer-bar">
+            <span>♥ 池<span data-m="context">0</span> · 热备<span data-m="queue">0</span> · 讨<span data-m="discuss">0</span> · 已发<span data-m="sent">0</span> · 总赞<span data-m="likes">0</span></span>
+            <span>100% POWER ■</span>
+        </div>
     </div>`;
 
-    const dot = q('.dot'), statusEl = area('status'), pipeStatus = area('pipeline-status'), countdownEl = area('countdown');
+    const dot = q('.dot'), sysLabelEl = area('sys-label'), statusEl = area('status'), pipeStatus = area('pipeline-status'), countdownEl = area('countdown');
+    const epLikeCounterEl = area('ep-like-counter'), segBarEl = area('seg-bar');
     const discussStatusEl = area('discuss-status');
     const diagBox = area('diag-box'), diagPre = area('diag-pre');
     const intervalInput = area('send-interval-input');
@@ -1057,6 +1151,18 @@
         q('[data-m="likes"]').textContent = likeClicks;
         area('queue-label').textContent = `(${draftQueue.length}/${ROLLING.capacity})`;
         area('sent-label').textContent = `(${sentHistory.length} 条)`;
+
+        const epLikes = antiRiskState.episodeLikeCount;
+        const maxEpLikes = ROLLING.maxLikesPerEpisode;
+        if (epLikeCounterEl) {
+            epLikeCounterEl.textContent = `${epLikes} / ${maxEpLikes}`;
+        }
+        if (segBarEl) {
+            const segments = segBarEl.querySelectorAll('.seg');
+            const ratio = maxEpLikes > 0 ? Math.min(1, Math.max(0, epLikes / maxEpLikes)) : 0;
+            const activeCount = Math.round(ratio * segments.length);
+            segments.forEach((seg, idx) => seg.classList.toggle('on', idx < activeCount));
+        }
     }
 
     function resetEpisodeAntiRiskState(reason = '') {
@@ -1065,6 +1171,7 @@
         attemptedKeys.clear();
         episodeEndLock = false;
         activeEpisode = 'ep:' + location.pathname;
+        updateCounters();
         if (reason) pushLog('ep', `reset anti-risk state (${reason})`);
     }
 
@@ -1080,14 +1187,14 @@
             const top = make('div');
             top.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;';
             const txt = make('b', `「${item.text}」`);
-            txt.style.cssText = 'font-size:12.5px;line-height:1.4;flex:1;color:#1a1917;';
+            txt.style.cssText = 'font-size:12px;line-height:1.4;flex:1;color:#293642;';
             const btns = make('div');
             btns.style.cssText = 'display:flex;gap:4px;flex:none;';
             const sendBtn = make('button', '立即发');
-            sendBtn.style.cssText = 'padding:2px 6px;font-size:11px;background:#1d4ed8;color:#fffdf9;';
+            sendBtn.style.cssText = 'padding:2px 6px;font-size:10px;background:#20D9E4;color:#293642;box-shadow:1.5px 1.5px 0 #293642;';
             sendBtn.onclick = () => dispatchDraft(idx, true);
             const delBtn = make('button', '×');
-            delBtn.style.cssText = 'padding:2px 6px;font-size:11px;';
+            delBtn.style.cssText = 'padding:2px 6px;font-size:10px;background:#FFFDF7;';
             delBtn.onclick = () => { draftQueue.splice(idx, 1); renderDraftQueue(); };
             btns.append(sendBtn, delBtn);
             top.append(txt, btns);
@@ -1109,11 +1216,11 @@
         for (const item of sentHistory) {
             const card = make('div', undefined, 'history-item');
             const head = make('div');
-            head.style.cssText = 'display:flex;justify-content:space-between;font-size:10.5px;color:#1d4ed8;font-weight:700;margin-bottom:3px;';
+            head.style.cssText = 'display:flex;justify-content:space-between;font-size:10px;color:#0f766e;font-weight:900;margin-bottom:3px;';
             const tag = item.kind === 'discussion' ? '讨论' : (item.mode === 'auto' ? '自动弹幕' : '手动弹幕');
             head.append(make('span', `${tag} · 视频 ${fmtTime(item.videoTime)}`), make('span', item.sentAt));
             const txt = make('b', `「${item.text}」`);
-            txt.style.cssText = 'display:block;font-size:12px;color:#1a1917;';
+            txt.style.cssText = 'display:block;font-size:12px;color:#293642;';
             card.append(head, txt);
             if (item.sourceText) {
                 card.appendChild(make('div', `素材参考：${item.sourceText}`, 'orig'));
@@ -1179,7 +1286,7 @@
 
         function setDiscussLabel(text) {
             if (discussStatusEl) {
-                discussStatusEl.textContent = `已写 ${discussSentCount} 条 · ${text}`;
+                discussStatusEl.textContent = `讨论状态：已写 ${discussSentCount} 条 · ${text}`;
             }
         }
 
@@ -1499,6 +1606,7 @@
         }
 
         dot.classList.remove('active');
+        if (sysLabelEl) sysLabelEl.textContent = keepModel ? 'EPISODE PAUSE' : 'SYSTEM STANDBY';
         statusEl.textContent = keepModel ? '切集暂停' : '已停止';
         countdownEl.textContent = '已停止';
         q('[data-a="start-all"]').disabled = false;
@@ -1523,6 +1631,7 @@
 
         const token = ++llmSession.token;
         dot.classList.add('active');
+        if (sysLabelEl) sysLabelEl.textContent = 'SYSTEM ONLINE';
         q('[data-a="start-all"]').disabled = true;
         q('[data-a="stop-all"]').disabled = false;
         area('llm-model').disabled = true;
@@ -1642,13 +1751,23 @@
             for (const v of ui.querySelectorAll('[data-view]')) v.hidden = v.dataset.view !== target;
         };
     }
-    const minBtn = q('[data-a="min"]'), bodyEl = area('body');
-    minBtn.onclick = () => {
-        const collapsed = !bodyEl.hidden;
+    const minBtn = q('[data-a="min"]'), boxBtn = q('[data-a="box"]'), closeMinBtn = q('[data-a="close-min"]'), bodyEl = area('body');
+    const toggleCollapse = (forceState) => {
+        const collapsed = typeof forceState === 'boolean' ? forceState : !bodyEl.hidden;
         bodyEl.hidden = collapsed;
         minBtn.textContent = collapsed ? '+' : '−';
         minBtn.setAttribute('aria-expanded', String(!collapsed));
     };
+    minBtn.onclick = () => toggleCollapse();
+    closeMinBtn.onclick = () => toggleCollapse(true);
+    boxBtn.onclick = () => {
+        toggleCollapse(false);
+        const draftList = area('draft-list');
+        const sentList = area('sent-list');
+        if (draftList) draftList.style.maxHeight = draftList.style.maxHeight === '280px' ? '185px' : '280px';
+        if (sentList) sentList.style.maxHeight = sentList.style.maxHeight === '380px' ? '280px' : '380px';
+    };
+
     const headerEl = q('header');
     let drag = null;
     headerEl.addEventListener('pointerdown', e => {
