@@ -88,7 +88,7 @@
         defaultDiscussionCount: 1,
         defaultLoopIntervalSec: 90,
         writeQuietWindowMs: 4500,
-        maxLikesPerMinute: 60,
+        maxLikesPerMinute: 100,
         maxLikesPerEpisode: 3000,
         minFreshSamplesForDiscussion: 2
     };
