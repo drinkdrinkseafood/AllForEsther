@@ -460,7 +460,7 @@
         return { ok: true, drafts: [{ text: t, source: ctx.sourceRow }] };
     }
 
-    // ─── Cyber Pop 2000 窗口风 Shadow DOM 悬浮面板 ───
+    // ─── 冰川玫瑰 + 奶白 + #7E9F1A 绿 Y2K 窗口风 Shadow DOM 悬浮面板 ───
     const host = document.createElement('div');
     host.id = 'ai-danmu-zine-host';
     host.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:2147483647;';
@@ -472,80 +472,86 @@
         *{box-sizing:border-box;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",monospace,sans-serif;}
         .panel{
             position:fixed;right:20px;bottom:20px;width:382px;
-            background-color:#20D9E4;
+            background-color:#B7C5C5;
             background-image:
-                linear-gradient(to right, rgba(255, 244, 223, 0.28) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255, 244, 223, 0.28) 1px, transparent 1px);
-            background-size:16px 16px;
-            color:#293642;
-            border:2.5px solid #293642;
+                linear-gradient(to right, rgba(255, 246, 223, 0.36) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 246, 223, 0.36) 1px, transparent 1px);
+            background-size:14px 14px;
+            color:#002450;
+            border:2.5px solid #002450;
             border-radius:6px;
             padding:10px;
-            box-shadow:5px 5px 0px #293642;
+            box-shadow:5px 5px 0px #002450;
             font-size:12px;
         }
         .win{
-            background:#FFF4DF;
-            border:2.5px solid #293642;
-            box-shadow:4px 4px 0px #293642;
+            background:#FFF6DF;
+            border:2.5px solid #002450;
+            box-shadow:4px 4px 0px #002450;
             overflow:hidden;
         }
         header{
             display:flex;align-items:center;justify-content:space-between;gap:8px;
             padding:6px 9px;
-            background-color:#FFCF42;
-            background-image:radial-gradient(rgba(41, 54, 66, 0.16) 1px, transparent 0);
-            background-size:5px 5px;
-            color:#293642;
-            border-bottom:2.5px solid #293642;
+            background-color:#D69BAE;
+            background-image:radial-gradient(rgba(0, 36, 80, 0.18) 1px, transparent 0);
+            background-size:4px 4px;
+            color:#002450;
+            border-bottom:2.5px solid #002450;
             cursor:move;user-select:none;
         }
         .heading{display:flex;align-items:center;gap:6px;min-width:0;}
         .title{font-weight:900;font-size:13px;letter-spacing:0.03em;white-space:nowrap;}
         .badge-ver{
-            background:#293642;color:#FFF4DF;
-            font-family:monospace;font-size:10px;font-weight:800;padding:1px 5px;
+            background:#002450;color:#FFF6DF;
+            border:1.5px solid #002450;
+            box-shadow:1.5px 1.5px 0 #E7D5D1;
+            font-family:monospace;font-size:10px;font-weight:900;padding:1px 5px;
         }
         .win-controls{display:flex;align-items:center;gap:4px;flex:none;}
         .win-btn{
             width:18px;height:18px;padding:0;
             display:inline-flex;align-items:center;justify-content:center;
-            background:#FFF4DF;border:2px solid #293642;border-radius:0;
-            font-size:11px;font-weight:900;line-height:1;color:#293642;cursor:pointer;
+            background:#FFF6DF;border:2px solid #002450;border-radius:0;
+            font-size:11px;font-weight:900;line-height:1;color:#002450;cursor:pointer;
+            box-shadow:1.5px 1.5px 0 #002450;
         }
-        .win-btn:hover{background:#FF94CE;}
+        .win-btn:hover{background:#7E9F1A;color:#FFFDF7;}
+        .win-btn:active{transform:translate(1px,1px);box-shadow:0.5px 0.5px 0 #002450;}
         .body{padding:9px;}
         .top-grid{
             display:grid;grid-template-columns:1.35fr 1fr;gap:8px;
             margin-bottom:8px;
         }
         .status-box{
-            background:#D8FBFB;border:2px solid #293642;padding:6px 8px;
+            background:#E7F0F2;border:2px solid #002450;padding:6px 8px;
+            box-shadow:2.5px 2.5px 0 #002450;
             display:flex;flex-direction:column;justify-content:space-between;min-width:0;
         }
         .sys-head{
             display:flex;align-items:center;gap:5px;
-            font-size:10px;font-weight:900;letter-spacing:0.04em;color:#293642;
+            font-size:10px;font-weight:900;letter-spacing:0.05em;color:#002450;
             margin-bottom:3px;
         }
         .dot{
             display:inline-block;width:8px;height:8px;
-            background:#94a3b8;border:1.5px solid #293642;flex:none;
+            background:#B7C5C5;border:1.5px solid #002450;flex:none;
         }
-        .dot.active{background:#16a34a;}
+        .dot.active{background:#7E9F1A;}
         .status-main{
-            font-weight:900;font-size:12.5px;color:#293642;
+            font-weight:900;font-size:12.5px;color:#002450;
             white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
         }
         .prog-box{
-            background:#FF94CE;border:2px solid #293642;padding:5px 8px;
+            background:#E7D5D1;border:2px solid #002450;padding:5px 8px;
+            box-shadow:2.5px 2.5px 0 #002450;
             display:flex;flex-direction:column;justify-content:space-between;
         }
         .prog-label{
-            font-size:9.5px;font-weight:900;letter-spacing:0.05em;color:#293642;
+            font-size:9.5px;font-weight:900;letter-spacing:0.05em;color:#002450;
         }
         .counter{
-            font-family:monospace;font-weight:900;font-size:13.5px;color:#293642;
+            font-family:monospace;font-weight:900;font-size:13.5px;color:#002450;
             line-height:1.15;margin-top:2px;
         }
         .seg-bar{
@@ -553,20 +559,20 @@
             margin-bottom:8px;
         }
         .seg{
-            height:7px;background:#FFFDF7;border:1.5px solid #293642;
+            height:8px;background:#FFFDF7;border:1.5px solid #002450;
         }
-        .seg.on{background:#20D9E4;}
+        .seg.on{background:#7E9F1A;box-shadow:0 1px 0 #002450;}
         .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px;}
         .tabs button{
             padding:5px;text-align:center;font-weight:900;font-size:11.5px;
-            border:2px solid #293642;border-radius:0;background:#FFFDF7;color:#293642;cursor:pointer;
+            border:2px solid #002450;border-radius:0;background:#FFFDF7;color:#002450;cursor:pointer;
         }
         .tabs button[aria-selected="true"]{
-            background:#20D9E4;box-shadow:2px 2px 0 #293642;
+            background:#B7C5C5;color:#002450;box-shadow:2.5px 2.5px 0 #002450;
         }
         button,select,input[type="number"],input[type="text"]{
-            border:2px solid #293642;border-radius:0;padding:4px 7px;
-            font-size:11.5px;font-weight:800;background:#FFFDF7;color:#293642;cursor:pointer;
+            border:2px solid #002450;border-radius:0;padding:4px 7px;
+            font-size:11.5px;font-weight:800;background:#FFFDF7;color:#002450;cursor:pointer;
         }
         input[type="number"]{
             cursor:text;padding:2px 3px;width:42px;text-align:center;font-family:monospace;font-size:11px;
@@ -578,32 +584,34 @@
         button:active:not(:disabled){transform:translate(1.5px,1.5px);}
         button:disabled,select:disabled,input:disabled{opacity:0.48;cursor:not-allowed;}
         button.act-btn{
-            box-shadow:2.5px 2.5px 0px #293642;
+            box-shadow:3px 3px 0px #002450;
             white-space:nowrap;
         }
-        button.act-btn:active:not(:disabled){box-shadow:1px 1px 0px #293642;}
-        button.start-btn{background:#FF94CE;}
-        button.stop-btn{background:#FFCF42;}
+        button.act-btn:active:not(:disabled){box-shadow:1.5px 1.5px 0px #002450;}
+        button.start-btn{background:#7E9F1A;color:#FFFDF7;}
+        button.stop-btn{background:#E7D5D1;color:#002450;}
         .coupon{
             display:flex;justify-content:space-between;align-items:center;gap:6px;
-            border:2px dashed #293642;background:#FFFDF7;padding:5px 7px;
+            border:2px dashed #002450;background:#FFFDF7;padding:5px 7px;
             margin-bottom:7px;font-size:11px;font-weight:800;
         }
         .countdown-pill{
-            background:#FFCF42;border:1.5px solid #293642;padding:1px 5px;
-            font-family:monospace;font-weight:900;color:#293642;white-space:nowrap;
+            background:#537D9B;border:1.5px solid #002450;padding:1px 6px;
+            box-shadow:1.5px 1.5px 0 #002450;
+            font-family:monospace;font-weight:900;color:#FFFDF7;white-space:nowrap;
         }
         .discuss-bar{
             display:flex;align-items:center;justify-content:space-between;gap:6px;
-            border:2px solid #293642;background:#D8FBFB;padding:4px 7px;
-            margin-bottom:7px;font-size:11px;font-weight:800;color:#293642;
+            border:2px solid #002450;background:#E7F0F2;padding:4px 7px;
+            margin-bottom:7px;font-size:11px;font-weight:800;color:#002450;
         }
         .discuss-status{
-            color:#0f766e;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+            color:#7E9F1A;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
         }
         .notice{
-            background:#FFFDF7;border:2px solid #293642;color:#293642;
+            background:#FFFDF7;border:2px solid #002450;color:#002450;
             padding:5px 8px;font-size:11px;font-weight:700;margin-bottom:8px;line-height:1.38;
+            box-shadow:2px 2px 0 #002450;
         }
         .diag-wrap{
             border:2px solid #991b1b;background:#fef2f2;color:#7f1d1d;
@@ -620,34 +628,36 @@
             border:1.5px solid #fecaca;padding:5px 6px;color:#1f2937;
         }
         .log-frame{
-            border:2px solid #293642;background:#D8FBFB;overflow:hidden;
+            border:2px solid #002450;background:#E7F0F2;overflow:hidden;
+            box-shadow:2.5px 2.5px 0 #002450;
         }
         .log-bar{
             display:flex;align-items:center;justify-content:space-between;
-            background:#20D9E4;border-bottom:2px solid #293642;
-            padding:3px 7px;font-size:10px;font-weight:900;color:#293642;
+            background:#537D9B;border-bottom:2px solid #002450;
+            padding:3px 7px;font-size:10px;font-weight:900;color:#FFFDF7;
         }
         .log-wrap{
-            background:#E8FDFD;padding:6px 7px;max-height:185px;overflow-y:auto;
+            background:#F6F9FA;padding:6px 7px;max-height:185px;overflow-y:auto;
             display:flex;flex-direction:column;gap:6px;
         }
         .raw-item{
-            background:#FFFDF7;border:2px solid #293642;padding:6px 8px;
-            box-shadow:2px 2px 0 #FF94CE;
+            background:#FFFDF7;border:2px solid #002450;padding:6px 8px;
+            box-shadow:2.5px 2.5px 0 #D69BAE;
         }
         .history-item{
-            background:#FFFDF7;border:2px solid #293642;padding:6px 8px;
-            box-shadow:2px 2px 0 #293642;
+            background:#FFFDF7;border:2px solid #002450;padding:6px 8px;
+            box-shadow:2.5px 2.5px 0 #002450;
         }
         .orig{
-            margin-top:4px;padding-top:4px;border-top:1.5px dashed #293642;
-            font-size:10.5px;color:#475569;line-height:1.35;
+            margin-top:4px;padding-top:4px;border-top:1.5px dashed #8B829E;
+            font-size:10.5px;color:#4C455C;line-height:1.35;
         }
-        .muted{color:#475569;font-size:11px;font-weight:700;}
+        .muted{color:#4C455C;font-size:11px;font-weight:700;}
         .footer-bar{
             display:flex;align-items:center;justify-content:space-between;
-            margin-top:7px;padding-top:5px;border-top:1.5px dashed #293642;
-            font-size:10px;font-weight:900;color:#293642;
+            margin-top:8px;padding:4px 6px;
+            background:#E7F0F2;border:1.5px solid #002450;
+            font-size:10px;font-weight:900;color:#002450;
         }
     </style>
     <div class="panel">
@@ -857,7 +867,7 @@
     function markDanmuBox(el, life = 300) {
         const r = el.getBoundingClientRect();
         const m = document.createElement('div');
-        m.style.cssText = `position:fixed;pointer-events:none;z-index:2147483645;border:2px solid #20D9E4;background:rgba(32,217,228,0.18);box-sizing:border-box;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:0px;`;
+        m.style.cssText = `position:fixed;pointer-events:none;z-index:2147483645;border:2px solid #7E9F1A;background:rgba(126,159,26,0.18);box-sizing:border-box;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:0px;`;
         document.body.appendChild(m);
         setTimeout(() => m.remove(), life);
     }
@@ -938,7 +948,7 @@
         }
     }
 
-    // ─── 3. Cyber Pop 2000 窗口风双标签页 UI ───
+    // ─── 3. 冰川玫瑰混搭奶白 Y2K 双标签页 UI ───
     const savedInterval = Math.max(5, Math.min(300, Number(localStorage.getItem('iqiyi_danmu_interval_sec')) || ROLLING.defaultIntervalSec));
     const savedLoopInterval = Math.max(15, Math.min(600, Number(localStorage.getItem('iqiyi_loop_interval_sec')) || ROLLING.defaultLoopIntervalSec));
     const savedMirror = localStorage.getItem('iqiyi_danmu_hf_mirror') || '';
@@ -997,26 +1007,26 @@
             <div class="coupon">
                 <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                     <label style="display:flex;align-items:center;gap:2px;cursor:pointer;">
-                        <input type="checkbox" data-area="auto-send-toggle" checked style="accent-color:#FF94CE;">
+                        <input type="checkbox" data-area="auto-send-toggle" checked style="accent-color:#7E9F1A;">
                         每
                     </label>
                     <input type="number" data-area="send-interval-input" min="5" max="300" step="1" value="${savedInterval}" title="基础发送间隔(秒)，每次额外加0~4秒随机抖动">
                     <span>s发弹幕</span>
                     <label style="display:flex;align-items:center;gap:2px;cursor:pointer;margin-left:2px;">
-                        <input type="checkbox" data-area="auto-discuss-toggle" ${savedDiscussOn ? 'checked' : ''} style="accent-color:#20D9E4;">
+                        <input type="checkbox" data-area="auto-discuss-toggle" ${savedDiscussOn ? 'checked' : ''} style="accent-color:#7E9F1A;">
                         写讨论
                     </label>
                     <label style="display:flex;align-items:center;gap:2px;cursor:pointer;margin-left:2px;">
-                        <input type="checkbox" data-area="auto-like-toggle" checked style="accent-color:#FFCF42;">
+                        <input type="checkbox" data-area="auto-like-toggle" checked style="accent-color:#7E9F1A;">
                         点赞
                     </label>
                 </div>
-                <span class="countdown-pill" data-area="countdown">等待启动</span>
+                <span class="countdown-pill" data-area="countdown">--s</span>
             </div>
 
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:11px;font-weight:800;color:#293642;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:11px;font-weight:800;color:#002450;">
                 <span>讨论周期：<input type="number" data-area="loop-interval-input" min="15" max="600" step="5" value="${savedLoopInterval}" style="width:48px;"> s</span>
-                <button data-a="run-discuss-now" style="padding:2px 8px;font-size:10.5px;background:#FFCF42;box-shadow:1.5px 1.5px 0 #293642;">立即写1条讨论</button>
+                <button data-a="run-discuss-now" style="padding:2px 8px;font-size:10.5px;background:#E7D5D1;box-shadow:1.5px 1.5px 0 #002450;">立即写1条讨论</button>
             </div>
 
             <div class="discuss-bar">
@@ -1040,7 +1050,7 @@
             <div class="log-frame">
                 <div class="log-bar">
                     <span>▣ 当前热备弹幕 <small data-area="queue-label">(0/1)</small></span>
-                    <button data-a="clear-queue" style="padding:0px 6px;font-size:10px;background:#FFFDF7;border:1.5px solid #293642;">清空</button>
+                    <button data-a="clear-queue" style="padding:0px 6px;font-size:10px;background:#FFFDF7;border:1.5px solid #002450;">清空</button>
                 </div>
                 <div class="log-wrap" data-area="draft-list"></div>
             </div>
@@ -1050,7 +1060,7 @@
             <div class="log-frame">
                 <div class="log-bar">
                     <span>▣ 已发送弹幕档案 <small data-area="sent-label">(0 条)</small></span>
-                    <button data-a="clear-sent" style="padding:0px 6px;font-size:10px;background:#FFFDF7;border:1.5px solid #293642;">清空记录</button>
+                    <button data-a="clear-sent" style="padding:0px 6px;font-size:10px;background:#FFFDF7;border:1.5px solid #002450;">清空记录</button>
                 </div>
                 <div class="log-wrap" data-area="sent-list" style="max-height:280px;"></div>
             </div>
@@ -1187,11 +1197,11 @@
             const top = make('div');
             top.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;';
             const txt = make('b', `「${item.text}」`);
-            txt.style.cssText = 'font-size:12px;line-height:1.4;flex:1;color:#293642;';
+            txt.style.cssText = 'font-size:12px;line-height:1.4;flex:1;color:#002450;';
             const btns = make('div');
             btns.style.cssText = 'display:flex;gap:4px;flex:none;';
             const sendBtn = make('button', '立即发');
-            sendBtn.style.cssText = 'padding:2px 6px;font-size:10px;background:#20D9E4;color:#293642;box-shadow:1.5px 1.5px 0 #293642;';
+            sendBtn.style.cssText = 'padding:2px 6px;font-size:10px;background:#B7C5C5;color:#002450;box-shadow:1.5px 1.5px 0 #002450;';
             sendBtn.onclick = () => dispatchDraft(idx, true);
             const delBtn = make('button', '×');
             delBtn.style.cssText = 'padding:2px 6px;font-size:10px;background:#FFFDF7;';
@@ -1216,11 +1226,11 @@
         for (const item of sentHistory) {
             const card = make('div', undefined, 'history-item');
             const head = make('div');
-            head.style.cssText = 'display:flex;justify-content:space-between;font-size:10px;color:#0f766e;font-weight:900;margin-bottom:3px;';
+            head.style.cssText = 'display:flex;justify-content:space-between;font-size:10px;color:#7E9F1A;font-weight:900;margin-bottom:3px;';
             const tag = item.kind === 'discussion' ? '讨论' : (item.mode === 'auto' ? '自动弹幕' : '手动弹幕');
             head.append(make('span', `${tag} · 视频 ${fmtTime(item.videoTime)}`), make('span', item.sentAt));
             const txt = make('b', `「${item.text}」`);
-            txt.style.cssText = 'display:block;font-size:12px;color:#293642;';
+            txt.style.cssText = 'display:block;font-size:12px;color:#002450;';
             card.append(head, txt);
             if (item.sourceText) {
                 card.appendChild(make('div', `素材参考：${item.sourceText}`, 'orig'));
@@ -1558,17 +1568,17 @@
             if (!pipelineRunning) return;
             discussionLoop.refreshStatus();
             if (episodeEndLock) {
-                countdownEl.textContent = '片尾暂停';
+                countdownEl.textContent = '片尾';
                 return;
             }
             pruneExpiredDrafts();
             const autoOn = area('auto-send-toggle').checked;
             if (!autoOn) {
-                countdownEl.textContent = '自动发送暂停';
+                countdownEl.textContent = '已关';
                 return;
             }
             const left = Math.max(0, Math.ceil((nextSendAt - Date.now()) / 1000));
-            countdownEl.textContent = draftQueue.length ? `还剩 ${left} 秒` : `待改写 (${left}s)`;
+            countdownEl.textContent = `${left}s`;
             if (Date.now() >= nextSendAt) {
                 if (draftQueue.length) {
                     dispatchDraft(0, false);
@@ -1608,7 +1618,7 @@
         dot.classList.remove('active');
         if (sysLabelEl) sysLabelEl.textContent = keepModel ? 'EPISODE PAUSE' : 'SYSTEM STANDBY';
         statusEl.textContent = keepModel ? '切集暂停' : '已停止';
-        countdownEl.textContent = '已停止';
+        countdownEl.textContent = '--s';
         q('[data-a="start-all"]').disabled = false;
         q('[data-a="stop-all"]').disabled = true;
     }
