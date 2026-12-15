@@ -395,6 +395,399 @@
             .signature i{height:13px;width:13px;border:1.5px solid #78232C;border-radius:50%}
             .signature i:first-child{margin-left:auto}
             @media(max-width:360px){.badge-ver{display:none}.title{font-size:13px;padding:4px}}
+            /* ====================================
+   Cherry Soda Compact UI v6.9.14
+   ★ All For Esther
+   ==================================== */
+
+.panel {
+    width: min(328px, 94vw) !important;
+    max-height: 92vh !important;
+    top: min(60px, 5vh);
+    padding: 8px !important;
+
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+
+    background-color: #84BECA !important;
+    background-image: conic-gradient(
+        rgba(255,248,230,.43) 25%,
+        transparent 0 50%,
+        rgba(255,248,230,.43) 0 75%,
+        transparent 0
+    ) !important;
+    background-size: 24px 24px !important;
+
+    border: 2px solid #BE0001 !important;
+    border-radius: 8px !important;
+
+    box-shadow:
+        4px 4px 0 #BE0001,
+        inset 2px 2px 0 #FFF8E8 !important;
+}
+
+.win {
+    background: #FFF5E9 !important;
+    border: 2px solid #78232C !important;
+    border-radius: 4px !important;
+    box-shadow: 3px 3px 0 #78232C !important;
+
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+header {
+    padding: 6px 7px !important;
+    flex-shrink: 0;
+    gap: 5px !important;
+
+    background-color: #F3A4AC !important;
+    background-image: radial-gradient(
+        rgba(190,0,1,.15) 1px,
+        transparent 1px
+    ) !important;
+    background-size: 5px 5px !important;
+}
+
+.heading {
+    gap: 5px !important;
+}
+
+.title {
+    background: #BE0001 !important;
+    color: #FFF5E9 !important;
+
+    font-size: 14px !important;
+    font-weight: 1000 !important;
+    letter-spacing: .5px !important;
+    white-space: nowrap !important;
+
+    padding: 3px 6px !important;
+    border: 2px solid #78232C !important;
+    border-radius: 4px !important;
+
+    text-shadow: 1px 1px 0 #78232C !important;
+    box-shadow: 2px 2px 0 #78232C !important;
+}
+
+.badge-ver {
+    background: #FEDAB8 !important;
+    color: #BE0001 !important;
+    border: 1.5px solid #78232C !important;
+
+    border-radius: 3px !important;
+    padding: 2px 4px !important;
+    margin: 0 !important;
+
+    font: 900 9px monospace !important;
+    white-space: nowrap;
+}
+
+.win-controls {
+    gap: 3px !important;
+}
+
+.win-btn {
+    width: 19px !important;
+    height: 19px !important;
+    font-size: 12px !important;
+
+    background: #FFF5E9 !important;
+    color: #78232C !important;
+    border-radius: 3px !important;
+    box-shadow: 2px 2px 0 #78232C !important;
+}
+
+.win-btn:hover {
+    background: #FEDAB8 !important;
+}
+
+.body {
+    padding: 7px !important;
+    min-height: 0;
+    overflow: auto;
+}
+
+.body[hidden] {
+    display: none !important;
+}
+
+/* 状态卡片 */
+
+.top-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 90px !important;
+    gap: 6px !important;
+    margin-bottom: 6px !important;
+}
+
+.status-box,
+.prog-box {
+    padding: 6px 7px !important;
+    border: 2px solid #78232C !important;
+    border-radius: 3px !important;
+    box-shadow: 2px 2px 0 #78232C !important;
+}
+
+.status-box {
+    background: #D9EEED !important;
+    min-width: 0 !important;
+}
+
+.prog-box {
+    background: #FEDAB8 !important;
+}
+
+.sys-head,
+.prog-label {
+    font-size: 9px !important;
+    letter-spacing: .4px !important;
+    margin-bottom: 3px !important;
+}
+
+.dot {
+    width: 7px !important;
+    height: 7px !important;
+    border-radius: 50% !important;
+}
+
+.dot.active {
+    background: #EF4067 !important;
+}
+
+/* 完整显示系统运行状态 */
+
+.status-main {
+    color: #BE0001 !important;
+    font-size: 11.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0 !important;
+
+    line-height: 1.4 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: anywhere !important;
+
+    margin-top: 2px !important;
+    height: auto !important;
+}
+
+.counter {
+    font: bold 18px Georgia, serif !important;
+    color: #BE0001 !important;
+    margin-top: 2px !important;
+}
+
+/* 进度条 */
+
+.seg-bar {
+    margin: 8px 0 !important;
+    gap: 3px !important;
+}
+
+.seg {
+    height: 8px !important;
+    background: #FFFAF1 !important;
+    border: 1.5px solid #78232C !important;
+}
+
+.seg.on {
+    background: #EF4067 !important;
+}
+
+/* 按钮 */
+
+.actions {
+    grid-template-columns: 1.35fr 1fr !important;
+    gap: 7px !important;
+    margin-bottom: 8px !important;
+}
+
+button.act-btn {
+    padding: 6px 7px !important;
+    font-size: 12px !important;
+    border-radius: 3px !important;
+    box-shadow: 2px 2px 0 #78232C !important;
+}
+
+button.start-btn {
+    background: #EF4067 !important;
+    color: #FFF5E9 !important;
+}
+
+button.stop-btn {
+    background: #FEDAB8 !important;
+    color: #78232C !important;
+}
+
+/* 通知区域 */
+
+.notice {
+    background: #FFFAF1 !important;
+    border: 2px dashed #78232C !important;
+    border-radius: 3px !important;
+
+    padding: 6px !important;
+    margin-bottom: 7px !important;
+
+    line-height: 1.5 !important;
+    font-size: 11px !important;
+}
+
+.notice::before {
+    content: "✦ SYSTEM NOTICE" !important;
+
+    display: block;
+    width: fit-content;
+
+    background: #F3A4AC !important;
+    border: 1.5px solid #78232C !important;
+    border-radius: 3px;
+
+    padding: 2px 5px !important;
+    margin-bottom: 4px !important;
+
+    font: 900 9px monospace !important;
+}
+
+/* 紧凑日志 */
+
+.log-frame {
+    border: 2px solid #78232C !important;
+    border-radius: 3px !important;
+    box-shadow: 2px 2px 0 #78232C !important;
+}
+
+.log-bar {
+    background: #BE0001 !important;
+    color: #FFF5E9 !important;
+
+    padding: 5px 7px !important;
+    font: 900 10px monospace !important;
+    letter-spacing: .8px !important;
+}
+
+.log-wrap {
+    height: 120px;
+    overflow-y: auto;
+
+    padding: 5px 6px !important;
+
+    font-size: 11px !important;
+    line-height: 18px !important;
+
+    background: repeating-linear-gradient(
+        transparent 0 17px,
+        rgba(132,190,202,.22) 17px 18px
+    ) 0 5px #FFFAF1 !important;
+}
+
+.log-line {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 18px !important;
+    font-size: 11px !important;
+}
+
+.log-time {
+    color: #A45660 !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    margin-right: 3px !important;
+}
+
+/* 底部状态 */
+
+.footer-bar {
+    margin-top: 8px !important;
+    padding-top: 5px !important;
+    font-size: 9px !important;
+    color: #BE0001 !important;
+}
+
+/* 固定底部署名 */
+
+.signature {
+    display: flex !important;
+    flex-shrink: 0 !important;
+    align-items: center !important;
+
+    margin: 8px 3px 0 !important;
+    gap: 4px !important;
+
+    color: #78232C !important;
+    font: bold 12px Georgia, serif !important;
+    letter-spacing: 1.3px !important;
+    line-height: 18px !important;
+}
+
+.signature i {
+    width: 12px !important;
+    height: 12px !important;
+    border: 1.5px solid #78232C !important;
+    border-radius: 50% !important;
+}
+
+.signature i:first-child {
+    margin-left: auto !important;
+}
+
+/* 如果旧版没有署名元素，自动补上 */
+
+.panel:not(:has(.signature))::after {
+    content: "★ All For Esther";
+    display: block;
+    flex-shrink: 0;
+
+    margin: 8px 3px 0;
+    color: #78232C;
+
+    font: bold 12px Georgia, serif;
+    letter-spacing: 1.3px;
+    line-height: 18px;
+
+    background:
+        radial-gradient(circle, #F3A4AC 5px, #78232C 5px 6px, transparent 6px)
+            right 64px center / 12px 12px no-repeat,
+        radial-gradient(circle, #84BECA 5px, #78232C 5px 6px, transparent 6px)
+            right 48px center / 12px 12px no-repeat,
+        radial-gradient(circle, #EF4067 5px, #78232C 5px 6px, transparent 6px)
+            right 32px center / 12px 12px no-repeat,
+        radial-gradient(circle, #FEDAB8 5px, #78232C 5px 6px, transparent 6px)
+            right 16px center / 12px 12px no-repeat,
+        radial-gradient(circle, #BE0001 5px, #78232C 5px 6px, transparent 6px)
+            right center / 12px 12px no-repeat;
+}
+
+/* 滚动条 */
+
+::-webkit-scrollbar {
+    width: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #FFF5E9;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #F3A4AC;
+    border: 1px solid #78232C;
+    border-radius: 3px;
+}
+
+@media (max-width: 350px) {
+    .badge-ver {
+        display: none !important;
+    }
+
+    .title {
+        font-size: 12px !important;
+    }
+}
         </style>
         <div class="panel">
             <div class="win">
@@ -467,7 +860,7 @@
         closeMinBtn.onclick = () => toggleCollapse(true);
         boxBtn.onclick = () => {
             toggleCollapse(false);
-            if (logArea) logArea.style.height = logArea.style.height === '240px' ? '150px' : '240px';
+            if (logArea) logArea.style.height = logArea.style.height === '210px' ? '120px' : '210px';
         };
 
         const headerEl = uiRoot.querySelector('header');
