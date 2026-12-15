@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.12 Cyber Pop 2000版）
+// @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.12 Cherry Soda版）
 // @namespace    http://tampermonkey.net/
 // @version      6.9.12
-// @description  Cyber Pop 2000 窗口UI；起手先切至【看过-最新】，非手动暂停掉回待机时5秒后原地继续本页，保持【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
+// @description  Cherry Soda 窗口UI；起手先切至【看过-最新】，非手动暂停掉回待机时5秒后原地继续本页，保持【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @match        *://movie.douban.com/subject/37069655/comments*
@@ -240,78 +240,78 @@
             * { box-sizing: border-box; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace, sans-serif; }
             .panel {
                 position: fixed; top: 80px; right: 20px; width: 356px;
-                background-color: #20D9E4;
+                background-color: #84BECA;
                 background-image:
                     linear-gradient(to right, rgba(255, 244, 223, 0.28) 1px, transparent 1px),
                     linear-gradient(to bottom, rgba(255, 244, 223, 0.28) 1px, transparent 1px);
                 background-size: 16px 16px;
-                color: #293642;
-                border: 2.5px solid #293642;
+                color: #78232C;
+                border: 2.5px solid #78232C;
                 border-radius: 6px;
                 padding: 10px;
-                box-shadow: 5px 5px 0px #293642;
+                box-shadow: 5px 5px 0px #78232C;
                 font-size: 12.5px;
             }
             .win {
-                background: #FFF4DF;
-                border: 2.5px solid #293642;
-                box-shadow: 4px 4px 0px #293642;
+                background: #FFF5E9;
+                border: 2.5px solid #78232C;
+                box-shadow: 4px 4px 0px #78232C;
                 overflow: hidden;
             }
             header {
                 display: flex; align-items: center; justify-content: space-between; gap: 8px;
                 padding: 6px 9px;
-                background-color: #FFCF42;
+                background-color: #F3A4AC;
                 background-image: radial-gradient(rgba(41, 54, 66, 0.16) 1px, transparent 0);
                 background-size: 5px 5px;
-                color: #293642;
-                border-bottom: 2.5px solid #293642;
+                color: #78232C;
+                border-bottom: 2.5px solid #78232C;
                 cursor: move; user-select: none;
             }
             .heading { display: flex; align-items: center; gap: 6px; min-width: 0; }
             .title { font-weight: 900; font-size: 12.5px; letter-spacing: 0.03em; white-space: nowrap; }
-            .badge-ver { font-family: monospace; font-size: 11px; font-weight: 800; color: #293642; margin-left: 6px; }
+            .badge-ver { font-family: monospace; font-size: 11px; font-weight: 800; color: #78232C; margin-left: 6px; }
             .win-controls { display: flex; align-items: center; gap: 4px; flex: none; }
             .win-btn {
                 width: 18px; height: 18px; padding: 0;
                 display: inline-flex; align-items: center; justify-content: center;
-                background: #FFF4DF; border: 2px solid #293642; border-radius: 0;
-                font-size: 11px; font-weight: 900; line-height: 1; color: #293642; cursor: pointer;
+                background: #FFF5E9; border: 2px solid #78232C; border-radius: 0;
+                font-size: 11px; font-weight: 900; line-height: 1; color: #78232C; cursor: pointer;
             }
-            .win-btn:hover { background: #FF94CE; }
+            .win-btn:hover { background: #FEDAB8; }
             .body { padding: 9px; }
             .top-grid {
                 display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px;
                 margin-bottom: 8px;
             }
             .status-box {
-                background: #D8FBFB; border: 2px solid #293642; padding: 6px 8px;
+                background: #D9EEED; border: 2px solid #78232C; padding: 6px 8px;
                 display: flex; flex-direction: column; justify-content: space-between; min-width: 0;
             }
             .sys-head {
                 display: flex; align-items: center; gap: 5px;
-                font-size: 10px; font-weight: 900; letter-spacing: 0.04em; color: #293642;
+                font-size: 10px; font-weight: 900; letter-spacing: 0.04em; color: #78232C;
                 margin-bottom: 3px;
             }
             .dot {
                 display: inline-block; width: 8px; height: 8px;
-                background: #94a3b8; border: 1.5px solid #293642; flex: none;
+                background: #94a3b8; border: 1.5px solid #78232C; flex: none;
             }
-            .dot.active { background: #16a34a; }
+            .dot.active { background: #EF4067; }
             .status-main {
-                font-weight: 900; font-size: 13px; color: #293642;
+                font-weight: 900; font-size: 13px; color: #78232C;
                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             }
             .prog-box {
-                background: #FF94CE; border: 2px solid #293642; padding: 5px 8px;
+                background: #FEDAB8; border: 2px solid #78232C; padding: 5px 8px;
                 display: flex; flex-direction: column; justify-content: space-between;
                 position: relative;
             }
             .prog-label {
-                font-size: 9.5px; font-weight: 900; letter-spacing: 0.05em; color: #293642;
+                font-size: 9.5px; font-weight: 900; letter-spacing: 0.05em; color: #78232C;
             }
             .counter {
-                font-family: monospace; font-weight: 900; font-size: 15px; color: #293642;
+                font-family: monospace; font-weight: 900; font-size: 15px; color: #78232C;
                 line-height: 1.15; margin-top: 2px;
             }
             .seg-bar {
@@ -319,47 +319,82 @@
                 margin-bottom: 8px;
             }
             .seg {
-                height: 7px; background: #FFF4DF; border: 1.5px solid #293642;
+                height: 7px; background: #FFF5E9; border: 1.5px solid #78232C;
             }
-            .seg.on { background: #20D9E4; }
+            .seg.on { background: #84BECA; }
             .actions {
                 display: grid; grid-template-columns: 1.55fr 1fr; gap: 8px;
                 margin-bottom: 8px;
             }
             button.act-btn {
-                border: 2px solid #293642; border-radius: 0; padding: 6px 8px;
-                font-size: 12px; font-weight: 900; color: #293642; cursor: pointer;
-                box-shadow: 2.5px 2.5px 0px #293642;
+                border: 2px solid #78232C; border-radius: 0; padding: 6px 8px;
+                font-size: 12px; font-weight: 900; color: #78232C; cursor: pointer;
+                box-shadow: 2.5px 2.5px 0px #78232C;
                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             }
             button.act-btn:hover:not(:disabled) { filter: brightness(0.97); }
-            button.act-btn:active:not(:disabled) { transform: translate(1.5px, 1.5px); box-shadow: 1px 1px 0px #293642; }
+            button.act-btn:active:not(:disabled) { transform: translate(1.5px, 1.5px); box-shadow: 1px 1px 0px #78232C; }
             button.act-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-            button.start-btn { background: #FF94CE; }
-            button.stop-btn { background: #FFCF42; }
+            button.start-btn { background: #FEDAB8; }
+            button.stop-btn { background: #F3A4AC; }
             .notice {
-                background: #FFFDF7; border: 2px solid #293642; color: #293642;
+                background: #FFFDF7; border: 2px solid #78232C; color: #78232C;
                 padding: 5px 8px; font-size: 11px; font-weight: 700; margin-bottom: 8px; line-height: 1.38;
             }
             .log-frame {
-                border: 2px solid #293642; background: #D8FBFB; overflow: hidden;
+                border: 2px solid #78232C; background: #D9EEED; overflow: hidden;
             }
             .log-bar {
                 display: flex; align-items: center; justify-content: space-between;
-                background: #20D9E4; border-bottom: 2px solid #293642;
-                padding: 3px 7px; font-size: 10px; font-weight: 900; color: #293642;
+                background: #84BECA; border-bottom: 2px solid #78232C;
+                padding: 3px 7px; font-size: 10px; font-weight: 900; color: #78232C;
             }
             .log-wrap {
-                background: #E8FDFD; padding: 6px 7px; height: 150px; overflow-y: auto;
-                font-family: monospace; font-size: 11px; line-height: 1.45; color: #293642;
+                background: #FFFAF1; padding: 6px 7px; height: 150px; overflow-y: auto;
+                font-family: monospace; font-size: 11px; line-height: 1.45; color: #78232C;
             }
             .log-line { margin-bottom: 3px; word-break: break-all; }
-            .log-time { color: #0f766e; font-weight: 800; margin-right: 4px; }
+            .log-time { color: #A45660; font-weight: 800; margin-right: 4px; }
             .footer-bar {
                 display: flex; align-items: center; justify-content: space-between;
-                margin-top: 7px; padding-top: 5px; border-top: 1.5px dashed #293642;
-                font-size: 10px; font-weight: 900; color: #293642;
+                margin-top: 7px; padding-top: 5px; border-top: 1.5px dashed #78232C;
+                font-size: 10px; font-weight: 900; color: #78232C;
             }
+        
+            /* All For Esther */
+            .panel{width:min(356px,94vw);top:min(80px,6vh);max-height:92vh;overflow:auto;padding:11px;
+              background:conic-gradient(#fff8e66e 25%,transparent 0 50%,#fff8e66e 0 75%,transparent 0) 0 0/24px 24px #84BECA;
+              border-color:#BE0001;border-radius:9px;box-shadow:5px 5px #BE0001,inset 2px 2px #fff8e8}
+            .win{border:2px solid #78232C;border-radius:4px;box-shadow:3px 3px #78232C}
+            header{touch-action:none;padding:9px 8px;gap:6px;background:radial-gradient(#be000126 1px,transparent 1px) 0 0/5px 5px #F3A4AC}
+            .title{background:#BE0001;color:#FFF5E9;font-size:15px;font-weight:1000;letter-spacing:1px;padding:4px 8px;border:2px solid #78232C;border-radius:4px;text-shadow:1.5px 1.5px #78232C;box-shadow:2px 2px #78232C}
+            .badge-ver{background:#FEDAB8;color:#BE0001;border:1.5px solid #78232C;border-radius:3px;padding:3px 5px;margin:0;font:900 10px monospace;white-space:nowrap}
+            .win-btn{width:21px;height:21px;font-size:14px;border-radius:3px;box-shadow:2px 2px #78232C}
+            .body{padding:10px}
+            .status-box,.prog-box{padding:9px 10px;border-radius:3px}
+            .dot{border-radius:50%}
+            .status-main{color:#BE0001;font-size:16px}
+            .counter{font:bold 22px Georgia,serif;color:#BE0001}
+            .seg-bar{margin:12px 0}
+            .seg{height:10px;box-shadow:0 1px #78232C}
+            .seg.on{background:#EF4067}
+            .actions{grid-template-columns:1.35fr 1fr;margin-bottom:12px}
+            button.act-btn{border-radius:3px;font-size:13px;padding:9px 8px;box-shadow:3px 3px #78232C}
+            button.start-btn{background:#EF4067;color:#FFFAF1;text-shadow:1px 1px #A51632}
+            button.stop-btn{background:#FEDAB8}
+            .notice{background:#FFFAF1;border:2px dashed #78232C;border-radius:3px;padding:9px;line-height:1.8;margin-bottom:10px}
+            .notice:before{content:"✦ SYSTEM NOTICE";display:block;width:fit-content;background:#F3A4AC;border:1.5px solid #78232C;border-radius:3px;padding:2px 6px;margin-bottom:5px;font:900 10px monospace}
+            .log-frame{border-radius:3px;box-shadow:2px 2px #78232C}
+            .log-bar{background:#BE0001;color:#FFF5E9;padding:7px 9px;font:900 11px monospace;letter-spacing:1px}
+            .log-wrap{background:repeating-linear-gradient(transparent 0 23px,#84beca38 23px 24px) 0 8px #FFFAF1;padding:8px;line-height:24px;scrollbar-color:#F3A4AC #FFF5E9}
+            .log-line{margin:0}
+            .footer-bar{margin-top:12px;padding-top:7px;color:#BE0001}
+            .battery{display:inline-block;vertical-align:middle;width:26px;height:12px;margin:0 3px;border:2px solid #78232C;background:repeating-linear-gradient(90deg,#EF4067 0 4px,#FFF5E9 4px 6px);position:relative}
+            .battery:after{content:"";position:absolute;right:-5px;top:1px;width:3px;height:6px;background:#78232C}
+            .signature{display:flex;align-items:center;gap:4px;margin:10px 3px 0;font:bold 12px Georgia,serif;letter-spacing:1.4px}
+            .signature i{height:13px;width:13px;border:1.5px solid #78232C;border-radius:50%}
+            .signature i:first-child{margin-left:auto}
+            @media(max-width:360px){.badge-ver{display:none}.title{font-size:13px;padding:4px}}
         </style>
         <div class="panel">
             <div class="win">
@@ -403,10 +438,11 @@
                     </div>
                     <div class="footer-bar">
                         <span>♥ CONNECTED</span>
-                        <span>100% POWER ■</span>
+                        <span>100% POWER <i class="battery"></i></span>
                     </div>
                 </div>
             </div>
+            <div class="signature">★ All For Esther<i style="background:#F3A4AC"></i><i style="background:#84BECA"></i><i style="background:#EF4067"></i><i style="background:#FEDAB8"></i><i style="background:#BE0001"></i></div>
         </div>`;
 
         panel = uiRoot.querySelector('.panel');
