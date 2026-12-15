@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name         海鲜号弹幕永动机 V5.15.8 (Cyber Pop 2000风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
-// @description  Cyber Pop 2000 窗口风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与讨论周期调度 + 剧集进度与切集重置 + 安全区防误触点赞 + 面板内嵌错误与堆栈 + 环状日志
+// @name         海鲜号弹幕永动机 V5.15.8 (Cherry Soda风 · WebGPU本地推理 + 防风控节律调度 + 讨论带@爱小奇 + 面板内嵌错误诊断)
+// @description  Cherry Soda 窗口风全中文UI + 可填HF镜像源 + 本地WebGPU推理（单句改写 & 多句写讨论）+ 写讨论状态与讨论周期调度 + 剧集进度与切集重置 + 安全区防误触点赞 + 面板内嵌错误与堆栈 + 环状日志
 // @match        *://*.iqiyi.com/*
 // @grant        none
 // @run-at       document-idle
@@ -460,7 +460,7 @@
         return { ok: true, drafts: [{ text: t, source: ctx.sourceRow }] };
     }
 
-    // ─── 冰川玫瑰 + 奶白 + #7E9F1A 绿 Y2K 窗口风 Shadow DOM 悬浮面板 ───
+    // ─── 冰川玫瑰 + 奶白 + #EF4067 绿 Y2K 窗口风 Shadow DOM 悬浮面板 ───
     const host = document.createElement('div');
     host.id = 'ai-danmu-zine-host';
     host.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:2147483647;';
@@ -472,86 +472,86 @@
         *{box-sizing:border-box;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",monospace,sans-serif;}
         .panel{
             position:fixed;right:20px;bottom:20px;width:382px;
-            background-color:#B7C5C5;
+            background-color:#84BECA;
             background-image:
                 linear-gradient(to right, rgba(255, 246, 223, 0.36) 1px, transparent 1px),
                 linear-gradient(to bottom, rgba(255, 246, 223, 0.36) 1px, transparent 1px);
             background-size:14px 14px;
-            color:#002450;
-            border:2.5px solid #002450;
+            color:#78232C;
+            border:2.5px solid #78232C;
             border-radius:6px;
             padding:10px;
-            box-shadow:5px 5px 0px #002450;
+            box-shadow:5px 5px 0px #78232C;
             font-size:12px;
         }
         .win{
-            background:#FFF6DF;
-            border:2.5px solid #002450;
-            box-shadow:4px 4px 0px #002450;
+            background:#FFF5E9;
+            border:2.5px solid #78232C;
+            box-shadow:4px 4px 0px #78232C;
             overflow:hidden;
         }
         header{
             display:flex;align-items:center;justify-content:space-between;gap:8px;
             padding:6px 9px;
-            background-color:#D69BAE;
+            background-color:#F3A4AC;
             background-image:radial-gradient(rgba(0, 36, 80, 0.18) 1px, transparent 0);
             background-size:4px 4px;
-            color:#002450;
-            border-bottom:2.5px solid #002450;
+            color:#78232C;
+            border-bottom:2.5px solid #78232C;
             cursor:move;user-select:none;
         }
         .heading{display:flex;align-items:center;gap:6px;min-width:0;}
         .title{font-weight:900;font-size:13px;letter-spacing:0.03em;white-space:nowrap;}
         .badge-ver{
-            background:#002450;color:#FFF6DF;
-            border:1.5px solid #002450;
-            box-shadow:1.5px 1.5px 0 #E7D5D1;
+            background:#78232C;color:#FFF5E9;
+            border:1.5px solid #78232C;
+            box-shadow:1.5px 1.5px 0 #FEDAB8;
             font-family:monospace;font-size:10px;font-weight:900;padding:1px 5px;
         }
         .win-controls{display:flex;align-items:center;gap:4px;flex:none;}
         .win-btn{
             width:18px;height:18px;padding:0;
             display:inline-flex;align-items:center;justify-content:center;
-            background:#FFF6DF;border:2px solid #002450;border-radius:0;
-            font-size:11px;font-weight:900;line-height:1;color:#002450;cursor:pointer;
-            box-shadow:1.5px 1.5px 0 #002450;
+            background:#FFF5E9;border:2px solid #78232C;border-radius:0;
+            font-size:11px;font-weight:900;line-height:1;color:#78232C;cursor:pointer;
+            box-shadow:1.5px 1.5px 0 #78232C;
         }
-        .win-btn:hover{background:#7E9F1A;color:#FFFDF7;}
-        .win-btn:active{transform:translate(1px,1px);box-shadow:0.5px 0.5px 0 #002450;}
+        .win-btn:hover{background:#EF4067;color:#FFFAF1;}
+        .win-btn:active{transform:translate(1px,1px);box-shadow:0.5px 0.5px 0 #78232C;}
         .body{padding:9px;}
         .top-grid{
             display:grid;grid-template-columns:1.35fr 1fr;gap:8px;
             margin-bottom:8px;
         }
         .status-box{
-            background:#E7F0F2;border:2px solid #002450;padding:6px 8px;
-            box-shadow:2.5px 2.5px 0 #002450;
+            background:#D9EEED;border:2px solid #78232C;padding:6px 8px;
+            box-shadow:2.5px 2.5px 0 #78232C;
             display:flex;flex-direction:column;justify-content:space-between;min-width:0;
         }
         .sys-head{
             display:flex;align-items:center;gap:5px;
-            font-size:10px;font-weight:900;letter-spacing:0.05em;color:#002450;
+            font-size:10px;font-weight:900;letter-spacing:0.05em;color:#78232C;
             margin-bottom:3px;
         }
         .dot{
             display:inline-block;width:8px;height:8px;
-            background:#B7C5C5;border:1.5px solid #002450;flex:none;
+            background:#84BECA;border:1.5px solid #78232C;flex:none;
         }
-        .dot.active{background:#7E9F1A;}
+        .dot.active{background:#EF4067;}
         .status-main{
-            font-weight:900;font-size:12.5px;color:#002450;
+            font-weight:900;font-size:12.5px;color:#78232C;
             white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
         }
         .prog-box{
-            background:#E7D5D1;border:2px solid #002450;padding:5px 8px;
-            box-shadow:2.5px 2.5px 0 #002450;
+            background:#FEDAB8;border:2px solid #78232C;padding:5px 8px;
+            box-shadow:2.5px 2.5px 0 #78232C;
             display:flex;flex-direction:column;justify-content:space-between;
         }
         .prog-label{
-            font-size:9.5px;font-weight:900;letter-spacing:0.05em;color:#002450;
+            font-size:9.5px;font-weight:900;letter-spacing:0.05em;color:#78232C;
         }
         .counter{
-            font-family:monospace;font-weight:900;font-size:13.5px;color:#002450;
+            font-family:monospace;font-weight:900;font-size:13.5px;color:#78232C;
             line-height:1.15;margin-top:2px;
         }
         .seg-bar{
@@ -559,20 +559,20 @@
             margin-bottom:8px;
         }
         .seg{
-            height:8px;background:#FFFDF7;border:1.5px solid #002450;
+            height:8px;background:#FFFAF1;border:1.5px solid #78232C;
         }
-        .seg.on{background:#7E9F1A;box-shadow:0 1px 0 #002450;}
+        .seg.on{background:#EF4067;box-shadow:0 1px 0 #78232C;}
         .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px;}
         .tabs button{
             padding:5px;text-align:center;font-weight:900;font-size:11.5px;
-            border:2px solid #002450;border-radius:0;background:#FFFDF7;color:#002450;cursor:pointer;
+            border:2px solid #78232C;border-radius:0;background:#FFFAF1;color:#78232C;cursor:pointer;
         }
         .tabs button[aria-selected="true"]{
-            background:#B7C5C5;color:#002450;box-shadow:2.5px 2.5px 0 #002450;
+            background:#84BECA;color:#78232C;box-shadow:2.5px 2.5px 0 #78232C;
         }
         button,select,input[type="number"],input[type="text"]{
-            border:2px solid #002450;border-radius:0;padding:4px 7px;
-            font-size:11.5px;font-weight:800;background:#FFFDF7;color:#002450;cursor:pointer;
+            border:2px solid #78232C;border-radius:0;padding:4px 7px;
+            font-size:11.5px;font-weight:800;background:#FFFAF1;color:#78232C;cursor:pointer;
         }
         input[type="number"]{
             cursor:text;padding:2px 3px;width:42px;text-align:center;font-family:monospace;font-size:11px;
@@ -584,34 +584,34 @@
         button:active:not(:disabled){transform:translate(1.5px,1.5px);}
         button:disabled,select:disabled,input:disabled{opacity:0.48;cursor:not-allowed;}
         button.act-btn{
-            box-shadow:3px 3px 0px #002450;
+            box-shadow:3px 3px 0px #78232C;
             white-space:nowrap;
         }
-        button.act-btn:active:not(:disabled){box-shadow:1.5px 1.5px 0px #002450;}
-        button.start-btn{background:#7E9F1A;color:#FFFDF7;}
-        button.stop-btn{background:#E7D5D1;color:#002450;}
+        button.act-btn:active:not(:disabled){box-shadow:1.5px 1.5px 0px #78232C;}
+        button.start-btn{background:#EF4067;color:#FFFAF1;}
+        button.stop-btn{background:#FEDAB8;color:#78232C;}
         .coupon{
             display:flex;justify-content:space-between;align-items:center;gap:6px;
-            border:2px dashed #002450;background:#FFFDF7;padding:5px 7px;
+            border:2px dashed #78232C;background:#FFFAF1;padding:5px 7px;
             margin-bottom:7px;font-size:11px;font-weight:800;
         }
         .countdown-pill{
-            background:#537D9B;border:1.5px solid #002450;padding:1px 6px;
-            box-shadow:1.5px 1.5px 0 #002450;
-            font-family:monospace;font-weight:900;color:#FFFDF7;white-space:nowrap;
+            background:#BE0001;border:1.5px solid #78232C;padding:1px 6px;
+            box-shadow:1.5px 1.5px 0 #78232C;
+            font-family:monospace;font-weight:900;color:#FFFAF1;white-space:nowrap;
         }
         .discuss-bar{
             display:flex;align-items:center;justify-content:space-between;gap:6px;
-            border:2px solid #002450;background:#E7F0F2;padding:4px 7px;
-            margin-bottom:7px;font-size:11px;font-weight:800;color:#002450;
+            border:2px solid #78232C;background:#D9EEED;padding:4px 7px;
+            margin-bottom:7px;font-size:11px;font-weight:800;color:#78232C;
         }
         .discuss-status{
-            color:#7E9F1A;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+            color:#EF4067;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
         }
         .notice{
-            background:#FFFDF7;border:2px solid #002450;color:#002450;
+            background:#FFFAF1;border:2px solid #78232C;color:#78232C;
             padding:5px 8px;font-size:11px;font-weight:700;margin-bottom:8px;line-height:1.38;
-            box-shadow:2px 2px 0 #002450;
+            box-shadow:2px 2px 0 #78232C;
         }
         .diag-wrap{
             border:2px solid #991b1b;background:#fef2f2;color:#7f1d1d;
@@ -624,29 +624,29 @@
         .diag-pre{
             margin:0;white-space:pre-wrap;word-break:break-all;
             font-family:monospace;font-size:10px;line-height:1.35;
-            max-height:130px;overflow-y:auto;background:#FFFDF7;
+            max-height:130px;overflow-y:auto;background:#FFFAF1;
             border:1.5px solid #fecaca;padding:5px 6px;color:#1f2937;
         }
         .log-frame{
-            border:2px solid #002450;background:#E7F0F2;overflow:hidden;
-            box-shadow:2.5px 2.5px 0 #002450;
+            border:2px solid #78232C;background:#D9EEED;overflow:hidden;
+            box-shadow:2.5px 2.5px 0 #78232C;
         }
         .log-bar{
             display:flex;align-items:center;justify-content:space-between;
-            background:#537D9B;border-bottom:2px solid #002450;
-            padding:3px 7px;font-size:10px;font-weight:900;color:#FFFDF7;
+            background:#BE0001;border-bottom:2px solid #78232C;
+            padding:3px 7px;font-size:10px;font-weight:900;color:#FFFAF1;
         }
         .log-wrap{
-            background:#F6F9FA;padding:6px 7px;max-height:185px;overflow-y:auto;
+            background:#FFF5E9;padding:6px 7px;max-height:185px;overflow-y:auto;
             display:flex;flex-direction:column;gap:6px;
         }
         .raw-item{
-            background:#FFFDF7;border:2px solid #002450;padding:6px 8px;
-            box-shadow:2.5px 2.5px 0 #D69BAE;
+            background:#FFFAF1;border:2px solid #78232C;padding:6px 8px;
+            box-shadow:2.5px 2.5px 0 #F3A4AC;
         }
         .history-item{
-            background:#FFFDF7;border:2px solid #002450;padding:6px 8px;
-            box-shadow:2.5px 2.5px 0 #002450;
+            background:#FFFAF1;border:2px solid #78232C;padding:6px 8px;
+            box-shadow:2.5px 2.5px 0 #78232C;
         }
         .orig{
             margin-top:4px;padding-top:4px;border-top:1.5px dashed #8B829E;
@@ -656,10 +656,31 @@
         .footer-bar{
             display:flex;align-items:center;justify-content:space-between;
             margin-top:8px;padding:4px 6px;
-            background:#E7F0F2;border:1.5px solid #002450;
-            font-size:10px;font-weight:900;color:#002450;
+            background:#D9EEED;border:1.5px solid #78232C;
+            font-size:10px;font-weight:900;color:#78232C;
         }
-    </style>
+
+        /* Cherry Soda */
+        .panel{width:min(382px,94vw);max-height:94vh;overflow:auto;border-color:#BE0001;border-radius:9px;padding:11px;
+          background:conic-gradient(#fff8e66e 25%,transparent 0 50%,#fff8e66e 0 75%,transparent 0) 0 0/24px 24px var(--base,#84BECA);
+          box-shadow:5px 5px #BE0001,inset 2px 2px #fff8e8}
+        .win{border-radius:4px;box-shadow:3px 3px #78232C}
+        header{padding:9px 8px;background:radial-gradient(#be000126 1px,transparent 1px) 0 0/5px 5px var(--head,#F3A4AC)}
+        .title{background:#BE0001;color:#FFF5E9;font-size:15px;font-weight:1000;letter-spacing:1px;
+          padding:4px 8px;border:2px solid #78232C;border-radius:4px;text-shadow:1.5px 1.5px #78232C;box-shadow:2px 2px #78232C}
+        .badge-ver{background:#FEDAB8;color:#BE0001;border:1.5px solid #78232C;border-radius:3px;white-space:nowrap}
+        .win-btn{width:22px;height:22px;border-radius:3px;font-size:14px}
+        .status-box,.prog-box{border-radius:3px;padding:8px}
+        .status-main{color:#BE0001;font-size:16px}
+        .counter{font:bold 20px Georgia,serif;color:#BE0001}
+        .dot{border-radius:50%}
+        .seg{height:10px}
+        button.start-btn{background:#EF4067;text-shadow:1px 1px #A51632}
+        .panel button,.panel input,.panel select{border-radius:3px}
+        .panel:after{content:"★ CHERRY SODA CLUB";display:block;margin:9px 3px 0;font:bold 11px Georgia,serif;letter-spacing:1.4px;
+          background:linear-gradient(90deg,#F3A4AC 20%,#84BECA 20% 40%,#EF4067 40% 60%,#FEDAB8 60% 80%,#BE0001 80%) right center/70px 10px no-repeat}
+        @media(max-width:380px){.badge-ver{display:none}.title{font-size:12px;padding:4px}.win-btn{width:18px}}
+        </style>
     <div class="panel">
         <div class="win"><div class="shell"></div></div>
     </div>`;
@@ -867,7 +888,7 @@
     function markDanmuBox(el, life = 300) {
         const r = el.getBoundingClientRect();
         const m = document.createElement('div');
-        m.style.cssText = `position:fixed;pointer-events:none;z-index:2147483645;border:2px solid #7E9F1A;background:rgba(126,159,26,0.18);box-sizing:border-box;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:0px;`;
+        m.style.cssText = `position:fixed;pointer-events:none;z-index:2147483645;border:2px solid #EF4067;background:rgba(126,159,26,0.18);box-sizing:border-box;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:0px;`;
         document.body.appendChild(m);
         setTimeout(() => m.remove(), life);
     }
@@ -1007,26 +1028,26 @@
             <div class="coupon">
                 <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                     <label style="display:flex;align-items:center;gap:2px;cursor:pointer;">
-                        <input type="checkbox" data-area="auto-send-toggle" checked style="accent-color:#7E9F1A;">
+                        <input type="checkbox" data-area="auto-send-toggle" checked style="accent-color:#EF4067;">
                         每
                     </label>
                     <input type="number" data-area="send-interval-input" min="5" max="300" step="1" value="${savedInterval}" title="基础发送间隔(秒)，每次额外加0~4秒随机抖动">
                     <span>s发弹幕</span>
                     <label style="display:flex;align-items:center;gap:2px;cursor:pointer;margin-left:2px;">
-                        <input type="checkbox" data-area="auto-discuss-toggle" ${savedDiscussOn ? 'checked' : ''} style="accent-color:#7E9F1A;">
+                        <input type="checkbox" data-area="auto-discuss-toggle" ${savedDiscussOn ? 'checked' : ''} style="accent-color:#EF4067;">
                         写讨论
                     </label>
                     <label style="display:flex;align-items:center;gap:2px;cursor:pointer;margin-left:2px;">
-                        <input type="checkbox" data-area="auto-like-toggle" checked style="accent-color:#7E9F1A;">
+                        <input type="checkbox" data-area="auto-like-toggle" checked style="accent-color:#EF4067;">
                         点赞
                     </label>
                 </div>
                 <span class="countdown-pill" data-area="countdown">--s</span>
             </div>
 
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:11px;font-weight:800;color:#002450;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:11px;font-weight:800;color:#78232C;">
                 <span>讨论周期：<input type="number" data-area="loop-interval-input" min="15" max="600" step="5" value="${savedLoopInterval}" style="width:48px;"> s</span>
-                <button data-a="run-discuss-now" style="padding:2px 8px;font-size:10.5px;background:#E7D5D1;box-shadow:1.5px 1.5px 0 #002450;">立即写1条讨论</button>
+                <button data-a="run-discuss-now" style="padding:2px 8px;font-size:10.5px;background:#FEDAB8;box-shadow:1.5px 1.5px 0 #78232C;">立即写1条讨论</button>
             </div>
 
             <div class="discuss-bar">
@@ -1050,7 +1071,7 @@
             <div class="log-frame">
                 <div class="log-bar">
                     <span>▣ 当前热备弹幕 <small data-area="queue-label">(0/1)</small></span>
-                    <button data-a="clear-queue" style="padding:0px 6px;font-size:10px;background:#FFFDF7;border:1.5px solid #002450;">清空</button>
+                    <button data-a="clear-queue" style="padding:0px 6px;font-size:10px;background:#FFFAF1;border:1.5px solid #78232C;">清空</button>
                 </div>
                 <div class="log-wrap" data-area="draft-list"></div>
             </div>
@@ -1060,7 +1081,7 @@
             <div class="log-frame">
                 <div class="log-bar">
                     <span>▣ 已发送弹幕档案 <small data-area="sent-label">(0 条)</small></span>
-                    <button data-a="clear-sent" style="padding:0px 6px;font-size:10px;background:#FFFDF7;border:1.5px solid #002450;">清空记录</button>
+                    <button data-a="clear-sent" style="padding:0px 6px;font-size:10px;background:#FFFAF1;border:1.5px solid #78232C;">清空记录</button>
                 </div>
                 <div class="log-wrap" data-area="sent-list" style="max-height:280px;"></div>
             </div>
@@ -1197,14 +1218,14 @@
             const top = make('div');
             top.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;';
             const txt = make('b', `「${item.text}」`);
-            txt.style.cssText = 'font-size:12px;line-height:1.4;flex:1;color:#002450;';
+            txt.style.cssText = 'font-size:12px;line-height:1.4;flex:1;color:#78232C;';
             const btns = make('div');
             btns.style.cssText = 'display:flex;gap:4px;flex:none;';
             const sendBtn = make('button', '立即发');
-            sendBtn.style.cssText = 'padding:2px 6px;font-size:10px;background:#B7C5C5;color:#002450;box-shadow:1.5px 1.5px 0 #002450;';
+            sendBtn.style.cssText = 'padding:2px 6px;font-size:10px;background:#84BECA;color:#78232C;box-shadow:1.5px 1.5px 0 #78232C;';
             sendBtn.onclick = () => dispatchDraft(idx, true);
             const delBtn = make('button', '×');
-            delBtn.style.cssText = 'padding:2px 6px;font-size:10px;background:#FFFDF7;';
+            delBtn.style.cssText = 'padding:2px 6px;font-size:10px;background:#FFFAF1;';
             delBtn.onclick = () => { draftQueue.splice(idx, 1); renderDraftQueue(); };
             btns.append(sendBtn, delBtn);
             top.append(txt, btns);
@@ -1226,11 +1247,11 @@
         for (const item of sentHistory) {
             const card = make('div', undefined, 'history-item');
             const head = make('div');
-            head.style.cssText = 'display:flex;justify-content:space-between;font-size:10px;color:#7E9F1A;font-weight:900;margin-bottom:3px;';
+            head.style.cssText = 'display:flex;justify-content:space-between;font-size:10px;color:#EF4067;font-weight:900;margin-bottom:3px;';
             const tag = item.kind === 'discussion' ? '讨论' : (item.mode === 'auto' ? '自动弹幕' : '手动弹幕');
             head.append(make('span', `${tag} · 视频 ${fmtTime(item.videoTime)}`), make('span', item.sentAt));
             const txt = make('b', `「${item.text}」`);
-            txt.style.cssText = 'display:block;font-size:12px;color:#002450;';
+            txt.style.cssText = 'display:block;font-size:12px;color:#78232C;';
             card.append(head, txt);
             if (item.sourceText) {
                 card.appendChild(make('div', `素材参考：${item.sourceText}`, 'orig'));
