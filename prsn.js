@@ -2,7 +2,7 @@
 // @name         豆瓣一键举报低分评论（石榴红海鲜号 - v6.9.12 Cherry Soda版）
 // @namespace    http://tampermonkey.net/
 // @version      6.9.12
-// @description  Cherry Soda 粉色波点手账窗口UI；起手先切至【看过-最新】，非手动暂停掉回待机时5秒后原地继续本页，保持【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
+// @description  Cherry Soda 窗口UI；起手先切至【看过-最新】，非手动暂停掉回待机时5秒后原地继续本页，保持【看过最新 → 在看最新 → 看过热门 → 在看热门】循环。
 // @author       海鲜
 // @match        *://movie.douban.com/subject/36466246/comments*
 // @match        *://movie.douban.com/subject/37069655/comments*
@@ -12,7 +12,7 @@
 
 (function() {
     'use strict';
-    // 禁止在 iframe 中运行
+        // 禁止在 iframe 中运行
     if (window.top !== window.self) {
         return;
     }
@@ -33,9 +33,6 @@
     if (!allowedPaths.includes(currentPath)) {
         return;
     }
-
-    // 填入拼贴原图地址（支持 HTTPS 或 Base64 Data URL；加载失败或留空则使用内置手账拼贴备用样式）
-    const BIRTHDAY_ART_URL = 'https://raw.giteeusercontent.com/tangzaibeiwoshuxinxin/pomegranate-red-seafood-cruise/raw/master/birthday.png';
 
     // 🛡️【核心防卡死锁】：全静默拦截原生 alert 与 confirm
     const noop = () => {};
@@ -195,7 +192,7 @@
             if (isRecovering) {
                 statusText.textContent = `5秒后继续本页 · ${getZoneLabel()}`;
             } else {
-                statusText.textContent = running ? `系统运行中 · ${getZoneLabel()}` : `系统待机中 · ${getZoneLabel()}`;
+                statusText.textContent = running ? `系统运行中 · ${getZoneLabel()}` : '系统待机中';
             }
         }
     }
@@ -229,614 +226,575 @@
         }
     }
 
-    function applyScrapbookArt() {
-        if (!BIRTHDAY_ART_URL || !uiRoot) return;
-        const birthdayImage = new Image();
-        birthdayImage.onload = () => {
-            const birthdayPanel = uiRoot.querySelector('.panel');
-            if (!birthdayPanel) return;
-            const safeUrl = String(birthdayImage.src).replace(/"/g, '%22');
-            birthdayPanel.style.setProperty('--art', `url("${safeUrl}")`);
-            birthdayPanel.classList.add('has-art');
-        };
-        birthdayImage.onerror = () => {
-            console.warn('[Scrapbook UI] 图片加载失败，使用备用拼贴文字样式。');
-        };
-        birthdayImage.src = BIRTHDAY_ART_URL;
-    }
-
     function mountRisoPanel() {
         if (document.getElementById('seafood-riso-host')) return;
         const host = document.createElement('div');
         host.id = 'seafood-riso-host';
-        host.style.cssText = 'position:fixed;top:4vh;right:min(16px,3vw);z-index:2147483647;';
+        host.style.cssText = 'position:fixed;top:80px;right:20px;z-index:2147483647;';
         document.body.appendChild(host);
 
         uiRoot = host.attachShadow({ mode: 'open' });
-        const segHtml = Array.from({ length: 12 }, () => `<span class="seg"></span>`).join('');
+        const segHtml = Array.from({ length: 14 }, () => `<span class="seg"></span>`).join('');
         uiRoot.innerHTML = `
         <style>
-            :host {
-                --paper: #FFF6E9;
-                --cream: #FFFBF2;
-                --brown: #583024;
-                --chocolate: #633A2B;
-                --pink: #FFB7C7;
-                --rose: #E84A70;
-                --blue: #BEDAF1;
-                --mint: #DCE8DF;
-                --yellow: #FFE4AB;
-                --wine: #A42648;
-                --line: #D6B69D;
-                --art: none;
-            }
-
-            * {
-                box-sizing: border-box;
-                font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
-            }
-
-            [hidden] {
-                display: none !important;
-            }
-
-            /* =========================================
-               粉色波点手账外框
-               ========================================= */
+            * { box-sizing: border-box; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace, sans-serif; }
             .panel {
-                position: fixed;
-                top: 4vh;
-                right: min(16px, 3vw);
-                width: min(328px, 94vw);
-                max-height: 92vh;
-                display: flex;
-                flex-direction: column;
-                padding: 8px;
-                background-color: #FBD9E3;
-                background-image: radial-gradient(circle, #D96D91 1.6px, transparent 2.4px);
-                background-size: 15px 15px;
-                border: 1px solid #E4AFBC;
-                border-radius: 10px;
-                color: var(--brown);
-                font-size: 12px;
-                line-height: 1.4;
-                box-shadow: 1px 4px 14px #562A2840, inset 0 0 0 2px #FFFFFF55;
-            }
-
-            .win {
-                display: flex;
-                flex-direction: column;
-                min-height: 0;
-                background: var(--paper);
-                border-radius: 6px 6px 0 0;
-                overflow: hidden;
-                box-shadow: 1px 2px 4px #8D5B4530;
-            }
-
-            /* =========================================
-               巧克力色撕纸标题栏
-               ========================================= */
-            header {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                flex-shrink: 0;
-                padding: 6px 8px;
-                gap: 5px;
-                background-color: var(--chocolate);
+                position: fixed; top: 80px; right: 20px; width: 356px;
+                background-color: #84BECA;
                 background-image:
-                    repeating-linear-gradient(123deg, #FFFFFF08 0 1px, transparent 1px 3px),
-                    repeating-linear-gradient(22deg, #00000005 0 1px, transparent 1px 4px);
-                color: #FFC2CE;
-                cursor: move;
-                user-select: none;
-                touch-action: none;
-                border-bottom: 2px dashed #F4DDC7;
-            }
-
-            .heading {
-                display: flex;
-                align-items: center;
-                gap: 6px;
-                min-width: 0;
-            }
-
-            .title {
-                font-family: "Comic Sans MS", "Chalkboard SE", Georgia, serif;
+                    linear-gradient(to right, rgba(255, 244, 223, 0.28) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(255, 244, 223, 0.28) 1px, transparent 1px);
+                background-size: 16px 16px;
+                color: #78232C;
+                border: 2.5px solid #78232C;
+                border-radius: 6px;
+                padding: 10px;
+                box-shadow: 5px 5px 0px #78232C;
                 font-size: 12.5px;
-                font-style: italic;
-                font-weight: 900;
-                letter-spacing: 0.8px;
-                color: #FFC2CE;
-                white-space: nowrap;
-                transform: rotate(-1deg);
             }
-
-            .badge-ver {
-                font-family: monospace;
-                font-size: 9px;
-                color: #FFE3CB;
-                opacity: .88;
-                white-space: nowrap;
-            }
-
-            .win-controls {
-                display: flex;
-                align-items: center;
-                gap: 5px;
-                flex-shrink: 0;
-            }
-
-            /* =========================================
-               纸片按钮
-               ========================================= */
-            button {
-                appearance: none;
-                font-family: inherit;
-                font-weight: 800;
-                color: var(--brown);
-                background: #FFF2DD;
-                border: 1px solid #B98D72;
-                border-radius: 4px;
-                cursor: pointer;
-                box-shadow: 0 2px 1px #65372638, inset 0 0 0 1px #FFFFFF88;
-                transition: transform .12s ease, filter .12s ease;
-            }
-
-            button:hover:not(:disabled) {
-                filter: brightness(1.05);
-                transform: translateY(-1px);
-            }
-
-            button:active:not(:disabled) {
-                transform: translateY(1px);
-                box-shadow: none;
-            }
-
-            button:disabled {
-                cursor: default;
-                opacity: .62;
-            }
-
-            .win-btn {
-                width: 20px;
-                height: 20px;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                padding: 0;
-                background: #FFF1DB;
-                font-size: 14px;
-                line-height: 16px;
-                border-radius: 4px 3px 5px 3px;
-            }
-
-            .win-btn:nth-child(1) { transform: rotate(-3deg); }
-            .win-btn:nth-child(2) { transform: rotate(2deg); }
-            .win-btn:nth-child(3) { transform: rotate(-2deg); }
-            .win-btn:hover { background: var(--pink); }
-
-            .body {
-                min-height: 0;
-                padding: 0 8px 6px;
-                overflow-y: auto;
-                overflow-x: hidden;
-                scrollbar-width: thin;
-                scrollbar-color: #DD94A7 var(--paper);
-                background: radial-gradient(#B8835A0A 1px, transparent 1px), var(--paper);
-                background-size: 4px 4px;
-            }
-
-            /* =========================================
-               拼贴横幅
-               ========================================= */
-            .birthday-hero {
-                position: relative;
-                display: block;
-                width: calc(100% + 16px);
-                margin: 0 -8px 5px;
-                aspect-ratio: 1030 / 409;
-                background-image: var(--art);
-                background-position: 50% 13%;
-                background-size: 108.93% auto;
-                background-repeat: no-repeat;
-                background-color: #FFF5E6;
+            .win {
+                background: #FFF5E9;
+                border: 2.5px solid #78232C;
+                box-shadow: 4px 4px 0px #78232C;
                 overflow: hidden;
             }
-
-            .birthday-fallback {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                width: 100%;
-                height: 100%;
-                background:
-                    radial-gradient(circle at 12% 30%, #F5A7BB 2px, transparent 3px),
-                    radial-gradient(circle at 90% 65%, #A9D6E3 2px, transparent 3px),
-                    #FFF5E6;
-                background-size: 42px 38px;
+            header {
+                display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                padding: 6px 9px;
+                background-color: #F3A4AC;
+                background-image: radial-gradient(rgba(41, 54, 66, 0.16) 1px, transparent 0);
+                background-size: 5px 5px;
+                color: #78232C;
+                border-bottom: 2.5px solid #78232C;
+                cursor: move; user-select: none;
             }
-
-            .birthday-fallback .happy {
-                font-family: "Chalkboard SE", "Comic Sans MS", cursive;
-                font-size: 17px;
-                font-weight: 900;
-                font-style: italic;
-                color: #D64745;
-                transform: rotate(-5deg);
+            .heading { display: flex; align-items: center; gap: 6px; min-width: 0; }
+            .title { font-weight: 900; font-size: 12.5px; letter-spacing: 0.03em; white-space: nowrap; }
+            .badge-ver { font-family: monospace; font-size: 11px; font-weight: 800; color: #78232C; margin-left: 6px; }
+            .win-controls { display: flex; align-items: center; gap: 4px; flex: none; }
+            .win-btn {
+                width: 18px; height: 18px; padding: 0;
+                display: inline-flex; align-items: center; justify-content: center;
+                background: #FFF5E9; border: 2px solid #78232C; border-radius: 0;
+                font-size: 11px; font-weight: 900; line-height: 1; color: #78232C; cursor: pointer;
             }
-
-            .birthday-letters {
-                display: flex;
-                align-items: center;
-                gap: 2px;
-                margin: 2px 0 4px;
-            }
-
-            .birthday-letters i {
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                width: 22px;
-                height: 28px;
-                font-family: Georgia, serif;
-                font-size: 22px;
-                font-weight: 900;
-                font-style: normal;
-                border: 1px solid #FFFFFF99;
-                box-shadow: 1px 2px 2px #75513A30;
-            }
-
-            .birthday-letters i:nth-child(1) { background: #EFA6B7; color: #973D4D; transform: rotate(-10deg); }
-            .birthday-letters i:nth-child(2) { background: #A9D6E3; color: #527F9B; transform: rotate(6deg); }
-            .birthday-letters i:nth-child(3) { background: #D7A8B7; color: #54302D; transform: rotate(-5deg); }
-            .birthday-letters i:nth-child(4) { background: #FFF0D8; color: #DD4D79; transform: rotate(4deg); }
-            .birthday-letters i:nth-child(5) { background: #739CC7; color: #FFD0D7; transform: rotate(-6deg); }
-            .birthday-letters i:nth-child(6) { background: #F8D799; color: #397567; transform: rotate(5deg); }
-            .birthday-letters i:nth-child(7) { background: #ECC1D6; color: #A14674; transform: rotate(-4deg); }
-
-            .birthday-cn {
-                color: var(--brown);
-                font-size: 14px;
-                font-weight: 900;
-                letter-spacing: 2px;
-                border-bottom: 2px solid #E97891;
-                transform: rotate(-2deg);
-            }
-
-            .has-art .birthday-fallback {
-                display: none;
-            }
-
-            /* =========================================
-               便签式状态卡片
-               ========================================= */
+            .win-btn:hover { background: #FEDAB8; }
+            .body { padding: 9px; }
             .top-grid {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) 102px;
-                gap: 7px;
+                display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px;
+                margin-bottom: 8px;
             }
-
-            .status-box,
-            .prog-box {
-                position: relative;
-                padding: 6px 8px;
-                min-width: 0;
-                border: 1px solid #FFFFFF99;
-                border-radius: 7px 5px 8px 4px;
-                box-shadow: 0 2px 2px #88563435, inset 0 0 0 1px #FFFFFF40;
+            .status-box {
+                background: #D9EEED; border: 2px solid #78232C; padding: 6px 8px;
+                display: flex; flex-direction: column; justify-content: space-between; min-width: 0;
             }
-
-            .status-box { background: var(--mint); }
-            .prog-box { background: var(--yellow); text-align: center; border-radius: 5px 8px 4px 7px; }
-
-            .sys-head,
-            .prog-label {
-                display: flex;
-                align-items: center;
-                gap: 5px;
-                font: bold 10px Georgia, serif;
-                letter-spacing: .7px;
-                color: var(--brown);
+            .sys-head {
+                display: flex; align-items: center; gap: 5px;
+                font-size: 10px; font-weight: 900; letter-spacing: 0.04em; color: #78232C;
+                margin-bottom: 3px;
             }
-
-            .prog-label { justify-content: center; }
-
             .dot {
-                width: 7px;
-                height: 7px;
-                flex-shrink: 0;
-                background: #764232;
-                border-radius: 1px;
+                display: inline-block; width: 8px; height: 8px;
+                background: #94a3b8; border: 1.5px solid #78232C; flex: none;
             }
-
-            .dot.active { background: #318065; }
-
+            .dot.active { background: #EF4067; }
             .status-main {
-                margin-top: 4px;
-                font-size: 11.5px;
-                font-weight: 800;
-                color: var(--brown);
-                line-height: 1.4;
-                white-space: normal;
-                overflow-wrap: anywhere;
+                font-weight: 900; font-size: 13px; color: #78232C;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             }
-
+            .prog-box {
+                background: #FEDAB8; border: 2px solid #78232C; padding: 5px 8px;
+                display: flex; flex-direction: column; justify-content: space-between;
+                position: relative;
+            }
+            .prog-label {
+                font-size: 9.5px; font-weight: 900; letter-spacing: 0.05em; color: #78232C;
+            }
             .counter {
-                margin-top: 2px;
-                font: italic bold 19px Georgia, serif;
-                color: var(--brown);
+                font-family: monospace; font-weight: 900; font-size: 15px; color: #78232C;
+                line-height: 1.15; margin-top: 2px;
             }
-
-            /* =========================================
-               蜡笔进度条
-               ========================================= */
             .seg-bar {
-                display: flex;
-                gap: 3px;
-                margin: 8px 0;
+                display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px;
+                margin-bottom: 8px;
             }
-
             .seg {
-                flex: 1;
-                height: 8px;
-                border: 1px solid #774231;
-                border-radius: 1px;
-                background: #FFF9EB;
+                height: 7px; background: #FFF5E9; border: 1.5px solid #78232C;
             }
-
-            .seg:nth-child(odd) { transform: rotate(-1deg); }
-            .seg:nth-child(even) { transform: rotate(1deg); }
-
-            .seg.on {
-                background-color: #E84A70;
-                background-image: repeating-linear-gradient(130deg, #FFFFFF38 0 1px, transparent 1px 3px);
-                box-shadow: inset 0 0 2px #FFFFFF60;
-            }
-
-            /* =========================================
-               粉蓝操作按钮
-               ========================================= */
+            .seg.on { background: #84BECA; }
             .actions {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) 102px;
-                gap: 7px;
+                display: grid; grid-template-columns: 1.55fr 1fr; gap: 8px;
+                margin-bottom: 8px;
             }
-
             button.act-btn {
-                padding: 6px 5px;
-                border-radius: 7px 6px 8px 5px;
-                font-size: 12px;
-                font-weight: 900;
-                letter-spacing: .5px;
-                white-space: nowrap;
+                border: 2px solid #78232C; border-radius: 0; padding: 6px 8px;
+                font-size: 12px; font-weight: 900; color: #78232C; cursor: pointer;
+                box-shadow: 2.5px 2.5px 0px #78232C;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             }
-
-            button.start-btn {
-                background-color: var(--pink);
-                background-image: repeating-linear-gradient(125deg, #FFFFFF10 0 1px, transparent 1px 3px);
-                border-color: #DF8092;
-                color: var(--brown);
-            }
-
-            button.stop-btn {
-                background: var(--blue);
-                border-color: #88B1D3;
-                color: var(--brown);
-            }
-
-            /* =========================================
-               手账便签通知区
-               ========================================= */
-            .birthday-wish {
-                position: relative;
-                margin: 10px 0 6px;
-                padding: 6px 10px 6px 16px;
-                background:
-                    linear-gradient(90deg, transparent 11px, #EDABB6 11px 12px, transparent 12px),
-                    repeating-linear-gradient(transparent 0 16px, #BAD8E2 16px 17px),
-                    #FFFAF0;
-                border-radius: 2px 4px 3px 2px;
-                box-shadow: 1px 2px 3px #75423130;
-                font-size: 11px;
-                line-height: 17px;
-            }
-
-            .birthday-wish::before,
-            .birthday-wish::after {
-                content: "";
-                position: absolute;
-                top: -3px;
-                width: 25px;
-                height: 8px;
-                opacity: .85;
-            }
-
-            .birthday-wish::before {
-                left: -3px;
-                background:
-                    repeating-linear-gradient(90deg, #FFFFFF55 0 3px, transparent 3px 6px),
-                    repeating-linear-gradient(0deg, #FFFFFF44 0 3px, transparent 3px 6px),
-                    #E89198;
-                transform: rotate(-20deg);
-            }
-
-            .birthday-wish::after {
-                right: -3px;
-                background: radial-gradient(white 1px, transparent 1px) 0 0 / 5px 5px, #90BAD9;
-                transform: rotate(18deg);
-            }
-
-            .wish-title {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                font: bold 10px Georgia, serif;
-                line-height: 17px;
-                color: var(--brown);
-                letter-spacing: .8px;
-            }
-
-            .wish-title b { color: #C8364C; }
-            .wish-date { font: italic 9px Georgia, serif; color: #A76158; }
-
+            button.act-btn:hover:not(:disabled) { filter: brightness(0.97); }
+            button.act-btn:active:not(:disabled) { transform: translate(1.5px, 1.5px); box-shadow: 1px 1px 0px #78232C; }
+            button.act-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+            button.start-btn { background: #FEDAB8; }
+            button.stop-btn { background: #F3A4AC; }
             .notice {
-                padding: 2px 2px 0;
-                font-size: 11px;
-                font-weight: 700;
-                line-height: 1.45;
-                color: #785044;
-                overflow-wrap: anywhere;
+                background: #FFFDF7; border: 2px solid #78232C; color: #78232C;
+                padding: 5px 8px; font-size: 11px; font-weight: 700; margin-bottom: 8px; line-height: 1.38;
             }
-
-            /* =========================================
-               活页手账日志
-               ========================================= */
             .log-frame {
-                position: relative;
-                margin-top: 6px;
-                padding: 0 5px 3px 15px;
-                border: 1px solid #D3B398;
-                border-radius: 5px;
-                background:
-                    radial-gradient(ellipse 5px 3px at 4px 11px, #E694A6 65%, #8D514D 80%, transparent 100%) left top / 10px 22px repeat-y,
-                    #FFFBF1;
-                box-shadow: 1px 2px 3px #75423120;
+                border: 2px solid #78232C; background: #D9EEED; overflow: hidden;
             }
-
             .log-bar {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                padding: 5px 0;
-                border-bottom: 1px solid #A8C8DA;
-                font: bold 10px Georgia, serif;
-                letter-spacing: 1px;
-                color: var(--brown);
+                display: flex; align-items: center; justify-content: space-between;
+                background: #84BECA; border-bottom: 2px solid #78232C;
+                padding: 3px 7px; font-size: 10px; font-weight: 900; color: #78232C;
             }
-
             .log-wrap {
-                height: 85px;
-                overflow-y: auto;
-                background: repeating-linear-gradient(transparent 0 16px, #BCD4DF 16px 17px);
-                font-size: 11px;
-                line-height: 17px;
-                scrollbar-width: thin;
+                background: #FFFAF1; padding: 6px 7px; height: 150px; overflow-y: auto;
+                font-family: monospace; font-size: 11px; line-height: 1.45; color: #78232C;
             }
-
-            .log-wrap.expanded {
-                height: 204px;
-            }
-
-            .log-line {
-                margin: 0;
-                padding: 0;
-                font-size: 11px;
-                line-height: 17px;
-                overflow-wrap: anywhere;
-            }
-
-            .log-time {
-                margin-right: 4px;
-                color: #805448;
-                font: 10px monospace;
-            }
-
-            /* =========================================
-               底部状态
-               ========================================= */
+            .log-line { margin-bottom: 3px; word-break: break-all; }
+            .log-time { color: #A45660; font-weight: 800; margin-right: 4px; }
             .footer-bar {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                padding: 6px 2px 0;
-                font: bold 9px Georgia, serif;
-                letter-spacing: .6px;
-                color: #754B3A;
+                display: flex; align-items: center; justify-content: space-between;
+                margin-top: 7px; padding-top: 5px; border-top: 1.5px dashed #78232C;
+                font-size: 10px; font-weight: 900; color: #78232C;
             }
+        
+            /* All For Esther */
+            .panel{width:min(356px,94vw);top:min(80px,6vh);max-height:92vh;overflow:auto;padding:11px;
+              background:conic-gradient(#fff8e66e 25%,transparent 0 50%,#fff8e66e 0 75%,transparent 0) 0 0/24px 24px #84BECA;
+              border-color:#BE0001;border-radius:9px;box-shadow:5px 5px #BE0001,inset 2px 2px #fff8e8}
+            .win{border:2px solid #78232C;border-radius:4px;box-shadow:3px 3px #78232C}
+            header{touch-action:none;padding:9px 8px;gap:6px;background:radial-gradient(#be000126 1px,transparent 1px) 0 0/5px 5px #F3A4AC}
+            .title{background:#BE0001;color:#FFF5E9;font-size:15px;font-weight:1000;letter-spacing:1px;padding:4px 8px;border:2px solid #78232C;border-radius:4px;text-shadow:1.5px 1.5px #78232C;box-shadow:2px 2px #78232C}
+            .badge-ver{background:#FEDAB8;color:#BE0001;border:1.5px solid #78232C;border-radius:3px;padding:3px 5px;margin:0;font:900 10px monospace;white-space:nowrap}
+            .win-btn{width:21px;height:21px;font-size:14px;border-radius:3px;box-shadow:2px 2px #78232C}
+            .body{padding:10px}
+            .status-box,.prog-box{padding:9px 10px;border-radius:3px}
+            .dot{border-radius:50%}
+            .status-main{color:#BE0001;font-size:16px}
+            .counter{font:bold 22px Georgia,serif;color:#BE0001}
+            .seg-bar{margin:12px 0}
+            .seg{height:10px;box-shadow:0 1px #78232C}
+            .seg.on{background:#EF4067}
+            .actions{grid-template-columns:1.35fr 1fr;margin-bottom:12px}
+            button.act-btn{border-radius:3px;font-size:13px;padding:9px 8px;box-shadow:3px 3px #78232C}
+            button.start-btn{background:#EF4067;color:#FFFAF1;text-shadow:1px 1px #A51632}
+            button.stop-btn{background:#FEDAB8}
+            .notice{background:#FFFAF1;border:2px dashed #78232C;border-radius:3px;padding:9px;line-height:1.8;margin-bottom:10px}
+            .notice:before{content:"✦ SYSTEM NOTICE";display:block;width:fit-content;background:#F3A4AC;border:1.5px solid #78232C;border-radius:3px;padding:2px 6px;margin-bottom:5px;font:900 10px monospace}
+            .log-frame{border-radius:3px;box-shadow:2px 2px #78232C}
+            .log-bar{background:#BE0001;color:#FFF5E9;padding:7px 9px;font:900 11px monospace;letter-spacing:1px}
+            .log-wrap{background:repeating-linear-gradient(transparent 0 23px,#84beca38 23px 24px) 0 8px #FFFAF1;padding:8px;line-height:24px;scrollbar-color:#F3A4AC #FFF5E9}
+            .log-line{margin:0}
+            .footer-bar{margin-top:12px;padding-top:7px;color:#BE0001}
+            .battery{display:inline-block;vertical-align:middle;width:26px;height:12px;margin:0 3px;border:2px solid #78232C;background:repeating-linear-gradient(90deg,#EF4067 0 4px,#FFF5E9 4px 6px);position:relative}
+            .battery:after{content:"";position:absolute;right:-5px;top:1px;width:3px;height:6px;background:#78232C}
+            .signature{display:flex;align-items:center;gap:4px;margin:10px 3px 0;font:bold 12px Georgia,serif;letter-spacing:1.4px}
+            .signature i{height:13px;width:13px;border:1.5px solid #78232C;border-radius:50%}
+            .signature i:first-child{margin-left:auto}
+            @media(max-width:360px){.badge-ver{display:none}.title{font-size:13px;padding:4px}}
+            /* ====================================
+   Cherry Soda Compact UI v6.9.14
+   ★ All For Esther
+   ==================================== */
 
-            .battery {
-                display: inline-block;
-                width: 21px;
-                height: 9px;
-                vertical-align: middle;
-                border: 1px solid #733B35;
-                background: repeating-linear-gradient(90deg, #E75175 0 3px, #FFF9EE 3px 4px);
-            }
+.panel {
+    width: min(328px, 94vw) !important;
+    max-height: 92vh !important;
+    top: min(60px, 5vh);
+    padding: 8px !important;
 
-            /* =========================================
-               手写署名
-               ========================================= */
-            .signature {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                flex-shrink: 0;
-                padding: 8px 12px;
-                background: #633A2B;
-                border-radius: 0 0 6px 6px;
-                color: #FFC2CE;
-            }
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
 
-            .signature-text {
-                font-family: "Chalkboard SE", "Comic Sans MS", Georgia, cursive;
-                font-size: 15px;
-                font-style: italic;
-                font-weight: 800;
-                letter-spacing: .5px;
-            }
+    background-color: #84BECA !important;
+    background-image: conic-gradient(
+        rgba(255,248,230,.43) 25%,
+        transparent 0 50%,
+        rgba(255,248,230,.43) 0 75%,
+        transparent 0
+    ) !important;
+    background-size: 24px 24px !important;
 
-            .signature-colors {
-                display: flex;
-                align-items: center;
-                gap: 4px;
-            }
+    border: 2px solid #BE0001 !important;
+    border-radius: 8px !important;
 
-            .signature-colors i {
-                display: block;
-                width: 12px;
-                height: 12px;
-                border: 1px solid #FFF5E990;
-                border-radius: 3px 4px 2px 4px;
-            }
+    box-shadow:
+        4px 4px 0 #BE0001,
+        inset 2px 2px 0 #FFF8E8 !important;
+}
 
-            .has-art .signature {
-                display: block;
-                padding: 0;
-                width: 100%;
-                aspect-ratio: 1030 / 128;
-                background-image: var(--art);
-                background-position: center 95.4%;
-                background-size: 108.93% auto;
-                background-repeat: no-repeat;
-            }
+.win {
+    background: #FFF5E9 !important;
+    border: 2px solid #78232C !important;
+    border-radius: 4px !important;
+    box-shadow: 3px 3px 0 #78232C !important;
 
-            .has-art .signature-text,
-            .has-art .signature-colors {
-                display: none;
-            }
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
 
-            /* =========================================
-               滚动条 & 响应式
-               ========================================= */
-            ::-webkit-scrollbar { width: 6px; }
-            ::-webkit-scrollbar-track { background: #FFF5E6; }
-            ::-webkit-scrollbar-thumb { background: #E8A2B1; border: 1px solid #B17482; border-radius: 3px; }
-            ::selection { background: #FFB7C7; color: #583024; }
+header {
+    padding: 6px 7px !important;
+    flex-shrink: 0;
+    gap: 5px !important;
 
-            @media (max-width: 350px) {
-                .badge-ver { display: none; }
-                .title { font-size: 12px; }
-                .birthday-letters i { width: 20px; height: 26px; font-size: 20px; }
-            }
+    background-color: #F3A4AC !important;
+    background-image: radial-gradient(
+        rgba(190,0,1,.15) 1px,
+        transparent 1px
+    ) !important;
+    background-size: 5px 5px !important;
+}
+
+.heading {
+    gap: 5px !important;
+}
+
+.title {
+    background: #BE0001 !important;
+    color: #FFF5E9 !important;
+
+    font-size: 14px !important;
+    font-weight: 1000 !important;
+    letter-spacing: .5px !important;
+    white-space: nowrap !important;
+
+    padding: 3px 6px !important;
+    border: 2px solid #78232C !important;
+    border-radius: 4px !important;
+
+    text-shadow: 1px 1px 0 #78232C !important;
+    box-shadow: 2px 2px 0 #78232C !important;
+}
+
+.badge-ver {
+    background: #FEDAB8 !important;
+    color: #BE0001 !important;
+    border: 1.5px solid #78232C !important;
+
+    border-radius: 3px !important;
+    padding: 2px 4px !important;
+    margin: 0 !important;
+
+    font: 900 9px monospace !important;
+    white-space: nowrap;
+}
+
+.win-controls {
+    gap: 3px !important;
+}
+
+.win-btn {
+    width: 19px !important;
+    height: 19px !important;
+    font-size: 12px !important;
+
+    background: #FFF5E9 !important;
+    color: #78232C !important;
+    border-radius: 3px !important;
+    box-shadow: 2px 2px 0 #78232C !important;
+}
+
+.win-btn:hover {
+    background: #FEDAB8 !important;
+}
+
+.body {
+    padding: 7px !important;
+    min-height: 0;
+    overflow: auto;
+}
+
+.body[hidden] {
+    display: none !important;
+}
+
+/* 状态卡片 */
+
+.top-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 90px !important;
+    gap: 6px !important;
+    margin-bottom: 6px !important;
+}
+
+.status-box,
+.prog-box {
+    padding: 6px 7px !important;
+    border: 2px solid #78232C !important;
+    border-radius: 3px !important;
+    box-shadow: 2px 2px 0 #78232C !important;
+}
+
+.status-box {
+    background: #D9EEED !important;
+    min-width: 0 !important;
+}
+
+.prog-box {
+    background: #FEDAB8 !important;
+}
+
+.sys-head,
+.prog-label {
+    font-size: 9px !important;
+    letter-spacing: .4px !important;
+    margin-bottom: 3px !important;
+}
+
+.dot {
+    width: 7px !important;
+    height: 7px !important;
+    border-radius: 50% !important;
+}
+
+.dot.active {
+    background: #EF4067 !important;
+}
+
+/* 完整显示系统运行状态 */
+
+.status-main {
+    color: #BE0001 !important;
+    font-size: 11.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0 !important;
+
+    line-height: 1.4 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: anywhere !important;
+
+    margin-top: 2px !important;
+    height: auto !important;
+}
+
+.counter {
+    font: bold 18px Georgia, serif !important;
+    color: #BE0001 !important;
+    margin-top: 2px !important;
+}
+
+/* 进度条 */
+
+.seg-bar {
+    margin: 8px 0 !important;
+    gap: 3px !important;
+}
+
+.seg {
+    height: 8px !important;
+    background: #FFFAF1 !important;
+    border: 1.5px solid #78232C !important;
+}
+
+.seg.on {
+    background: #EF4067 !important;
+}
+
+/* 按钮 */
+
+.actions {
+    grid-template-columns: 1.35fr 1fr !important;
+    gap: 7px !important;
+    margin-bottom: 8px !important;
+}
+
+button.act-btn {
+    padding: 6px 7px !important;
+    font-size: 12px !important;
+    border-radius: 3px !important;
+    box-shadow: 2px 2px 0 #78232C !important;
+}
+
+button.start-btn {
+    background: #EF4067 !important;
+    color: #FFF5E9 !important;
+}
+
+button.stop-btn {
+    background: #FEDAB8 !important;
+    color: #78232C !important;
+}
+
+/* 通知区域 */
+
+.notice {
+    background: #FFFAF1 !important;
+    border: 2px dashed #78232C !important;
+    border-radius: 3px !important;
+
+    padding: 6px !important;
+    margin-bottom: 7px !important;
+
+    line-height: 1.5 !important;
+    font-size: 11px !important;
+}
+
+.notice::before {
+    content: "✦ SYSTEM NOTICE" !important;
+
+    display: block;
+    width: fit-content;
+
+    background: #F3A4AC !important;
+    border: 1.5px solid #78232C !important;
+    border-radius: 3px;
+
+    padding: 2px 5px !important;
+    margin-bottom: 4px !important;
+
+    font: 900 9px monospace !important;
+}
+
+/* 紧凑日志 */
+
+.log-frame {
+    border: 2px solid #78232C !important;
+    border-radius: 3px !important;
+    box-shadow: 2px 2px 0 #78232C !important;
+}
+
+.log-bar {
+    background: #BE0001 !important;
+    color: #FFF5E9 !important;
+
+    padding: 5px 7px !important;
+    font: 900 10px monospace !important;
+    letter-spacing: .8px !important;
+}
+
+.log-wrap {
+    height: 120px;
+    overflow-y: auto;
+
+    padding: 5px 6px !important;
+
+    font-size: 11px !important;
+    line-height: 18px !important;
+
+    background: repeating-linear-gradient(
+        transparent 0 17px,
+        rgba(132,190,202,.22) 17px 18px
+    ) 0 5px #FFFAF1 !important;
+}
+
+.log-line {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 18px !important;
+    font-size: 11px !important;
+}
+
+.log-time {
+    color: #A45660 !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    margin-right: 3px !important;
+}
+
+/* 底部状态 */
+
+.footer-bar {
+    margin-top: 8px !important;
+    padding-top: 5px !important;
+    font-size: 9px !important;
+    color: #BE0001 !important;
+}
+
+/* 固定底部署名 */
+
+.signature {
+    display: flex !important;
+    flex-shrink: 0 !important;
+    align-items: center !important;
+
+    margin: 8px 3px 0 !important;
+    gap: 4px !important;
+
+    color: #78232C !important;
+    font: bold 12px Georgia, serif !important;
+    letter-spacing: 1.3px !important;
+    line-height: 18px !important;
+}
+
+.signature i {
+    width: 12px !important;
+    height: 12px !important;
+    border: 1.5px solid #78232C !important;
+    border-radius: 50% !important;
+}
+
+.signature i:first-child {
+    margin-left: auto !important;
+}
+
+/* 如果旧版没有署名元素，自动补上 */
+
+.panel:not(:has(.signature))::after {
+    content: "★ All For Esther";
+    display: block;
+    flex-shrink: 0;
+
+    margin: 8px 3px 0;
+    color: #78232C;
+
+    font: bold 12px Georgia, serif;
+    letter-spacing: 1.3px;
+    line-height: 18px;
+
+    background:
+        radial-gradient(circle, #F3A4AC 5px, #78232C 5px 6px, transparent 6px)
+            right 64px center / 12px 12px no-repeat,
+        radial-gradient(circle, #84BECA 5px, #78232C 5px 6px, transparent 6px)
+            right 48px center / 12px 12px no-repeat,
+        radial-gradient(circle, #EF4067 5px, #78232C 5px 6px, transparent 6px)
+            right 32px center / 12px 12px no-repeat,
+        radial-gradient(circle, #FEDAB8 5px, #78232C 5px 6px, transparent 6px)
+            right 16px center / 12px 12px no-repeat,
+        radial-gradient(circle, #BE0001 5px, #78232C 5px 6px, transparent 6px)
+            right center / 12px 12px no-repeat;
+}
+
+/* 滚动条 */
+
+::-webkit-scrollbar {
+    width: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #FFF5E9;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #F3A4AC;
+    border: 1px solid #78232C;
+    border-radius: 3px;
+}
+
+@media (max-width: 350px) {
+    .badge-ver {
+        display: none !important;
+    }
+
+    .title {
+        font-size: 12px !important;
+    }
+}
         </style>
-
         <div class="panel">
             <div class="win">
                 <header>
                     <div class="heading">
-                        <span class="title">SEAFOOD ／ v6.9.12</span>
+                        <span class="title">★ 海鲜号低分清理</span>
+                        <span class="badge-ver">V6.9.12</span>
                     </div>
                     <div class="win-controls">
                         <button class="win-btn" data-a="min" aria-label="最小化" aria-expanded="true">−</button>
@@ -844,18 +802,7 @@
                         <button class="win-btn" data-a="close-min" aria-label="折叠">×</button>
                     </div>
                 </header>
-
                 <div class="body" data-area="body">
-                    <div class="birthday-hero" role="img" aria-label="Cherry Soda Seafood 海鲜号低分清理">
-                        <div class="birthday-fallback">
-                            <div class="happy">♡ Cherry Soda ♡</div>
-                            <div class="birthday-letters">
-                                <i>S</i><i>E</i><i>A</i><i>F</i><i>O</i><i>O</i><i>D</i>
-                            </div>
-                            <div class="birthday-cn">海鲜号低分清理</div>
-                        </div>
-                    </div>
-
                     <div class="top-grid">
                         <div class="status-box">
                             <div class="sys-head">
@@ -869,47 +816,26 @@
                             <div class="counter" data-area="counter">0 / 0</div>
                         </div>
                     </div>
-
                     <div class="seg-bar" data-area="seg-bar">${segHtml}</div>
-
                     <div class="actions">
                         <button class="act-btn start-btn" data-a="start">▶ START / 启动</button>
-                        <button class="act-btn stop-btn" data-a="stop" disabled>Ⅱ 暂停</button>
+                        <button class="act-btn stop-btn" data-a="stop" disabled>II 暂停</button>
                     </div>
-
-                    <div class="birthday-wish">
-                        <div class="wish-title">
-                            <span><b>♡</b> SYSTEM NOTICE</span>
-                            <span class="wish-date">v6.9.12</span>
-                        </div>
-                        <div class="notice" data-area="notice">起手先切【看过-最新】，按 看过最新 → 在看最新 → 看过热门 → 在看热门 循环。</div>
-                    </div>
-
+                    <div class="notice" data-area="notice">起手先切【看过-最新】，按 看过最新 → 在看最新 → 看过热门 → 在看热门 循环。</div>
                     <div class="log-frame">
                         <div class="log-bar">
-                            <span>■ SYSTEM LOG</span>
+                            <span>▣ SYSTEM LOG</span>
                             <span>◇ ◇ ◇</span>
                         </div>
                         <div class="log-wrap" data-area="log"></div>
                     </div>
-
                     <div class="footer-bar">
                         <span>♥ CONNECTED</span>
                         <span>100% POWER <i class="battery"></i></span>
                     </div>
                 </div>
             </div>
-
-            <div class="signature" aria-label="Cherry Soda v6.9.12">
-                <span class="signature-text">★ Cherry Soda v6.9.12</span>
-                <div class="signature-colors">
-                    <i style="background:#FFF2DB"></i>
-                    <i style="background:#9FCDE4"></i>
-                    <i style="background:#CEB2D8"></i>
-                    <i style="background:#F3A4B8"></i>
-                    <i style="background:#D83462"></i>
-                </div>
-            </div>
+            <div class="signature">★ All For Esther<i style="background:#F3A4AC"></i><i style="background:#84BECA"></i><i style="background:#EF4067"></i><i style="background:#FEDAB8"></i><i style="background:#BE0001"></i></div>
         </div>`;
 
         panel = uiRoot.querySelector('.panel');
@@ -934,7 +860,7 @@
         closeMinBtn.onclick = () => toggleCollapse(true);
         boxBtn.onclick = () => {
             toggleCollapse(false);
-            if (logArea) logArea.classList.toggle('expanded');
+            if (logArea) logArea.style.height = logArea.style.height === '210px' ? '120px' : '210px';
         };
 
         const headerEl = uiRoot.querySelector('header');
@@ -964,7 +890,6 @@
         };
         uiRoot.querySelector('[data-a="stop"]').onclick = () => stopAutoReport();
 
-        applyScrapbookArt();
         syncButtonAndStatus();
     }
 
